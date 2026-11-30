@@ -1,0 +1,254 @@
+/* ============ Croâ Défense : menus et écrans hors niveau ============ */
+"use strict";
+const ICON = {
+  dew: `<svg class="ic" viewBox="0 0 24 24"><path d="M12 2.5C9 7 5.5 10.6 5.5 14.6a6.5 6.5 0 0 0 13 0C18.5 10.6 15 7 12 2.5z" fill="#6FD3FF" stroke="#2B6F9E" stroke-width="1.6"/><ellipse cx="9.6" cy="14" rx="1.6" ry="2.6" fill="#fff" opacity=".8"/></svg>`,
+  pebble: `<svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="13.5" rx="9" ry="7" fill="#B9C3E8" stroke="#55608F" stroke-width="1.6"/><ellipse cx="9" cy="11" rx="3" ry="1.8" fill="#fff" opacity=".85"/><path d="M17.5 5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z" fill="#FFE14D"/></svg>`,
+  tad: `<svg class="ic" viewBox="0 0 24 24"><ellipse cx="14" cy="12" rx="6" ry="5" fill="#3B2F5C"/><path d="M8.5 12C6 10 4 13 2 11.5 3 14 5.5 15 8.6 13.5" fill="#3B2F5C"/><circle cx="16" cy="10.6" r="1.6" fill="#fff"/><circle cx="16.4" cy="10.8" r=".8" fill="#2B2140"/></svg>`,
+  star: `<svg class="ic" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="#FFD84D" stroke="#C99A12" stroke-width="1.4" stroke-linejoin="round"/></svg>`,
+  wave: `<svg class="ic" viewBox="0 0 24 24"><path d="M2 15c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3M2 9c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3" fill="none" stroke="#3E9C8E" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  lock: `<svg class="ic" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3" fill="#8C84A8"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="#8C84A8" stroke-width="2.4"/></svg>`
+};
+const UI = (() => {
+  const $ = id => document.getElementById(id);
+  let D = null, busyN = 0, mapWorld = 0, shopTab = "frogs", questTab = "daily", lvlAd = false, lvlHard = false;
+  const fmt = n => Math.floor(n).toLocaleString("fr-FR");
+  const nameOf = s => s.replace(/\{nom\}/g, D.profile.name || "Léo");
+
+  /* ---------- outils ---------- */
+  function toast(t){ const el = $("toast"); el.innerHTML = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2200); }
+  function modal(html){ $("modalBox").innerHTML = html; $("modal").classList.add("on"); busyN = Math.max(busyN, 1); }
+  function closeModal(){ $("modal").classList.remove("on"); busyN = 0; }
+  const busy = () => $("modal").classList.contains("on") || $("talk").classList.contains("on");
+  function say(lines, done){
+    let i = 0; const box = $("talk"), portraits = {};
+    const showLine = () => { const [who, txt] = lines[i], C = CHARS[who];
+      portraits[who] = portraits[who] || RND.portraitIcon(who, 160);
+      box.innerHTML = `<div class="tp" style="--c:${C.c}"><img src="${portraits[who]}" alt=""></div><div class="tb"><b style="color:${C.c}">${who === "leo" ? D.profile.name : C.n}</b><p>${nameOf(txt)}</p><span class="next">${i < lines.length - 1 ? "Suivant ›" : "OK"}</span></div>`;
+      box.classList.toggle("right", who === "bousier" || who === "reine"); };
+    box.onclick = () => { SND.play("click"); i++; if (i >= lines.length){ box.classList.remove("on"); box.onclick = null; if (done) done(); } else showLine(); };
+    showLine(); box.classList.add("on");
+  }
+  function confirmBox(title, text, ok, cb){ modal(`<h2>${title}</h2><p class="sub">${text}</p><div class="col"><button class="big danger" id="cOk">${ok}</button><button id="cNo">Annuler</button></div>`); $("cOk").onclick = () => { closeModal(); cb(); }; $("cNo").onclick = closeModal; }
+  function fakeAd(cb){ modal(`<h2>Publicité (test)</h2><p class="sub">Dans l'application, une vraie pub s'afficherait ici.</p><div class="adbox"><div class="adbar"><i></i></div></div><p class="sub" id="adT">3</p>`);
+    let n = 3; const it = setInterval(() => { n--; if ($("adT")) $("adT").textContent = n; if (n <= 0){ clearInterval(it); closeModal(); cb(); } }, 1000); }
+  function refreshTop(){ document.querySelectorAll(".galN").forEach(el => el.textContent = fmt(D.gal)); const p = META.pendingRewards(); document.querySelectorAll(".qBadge").forEach(el => { el.textContent = p; el.style.display = p ? "" : "none"; }); const ch = META.chestState().avail; document.querySelectorAll(".cBadge").forEach(el => el.style.display = ch ? "" : "none"); }
+
+  /* ---------- navigation ---------- */
+  function show(id){
+    document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
+    if (id === "home") renderHome(); if (id === "map") renderMap(); if (id === "shop") renderShop(); if (id === "quests") renderQuests(); if (id === "profile") renderProfile(); if (id === "album") renderAlbum(); if (id === "settings") renderSettings();
+    refreshTop(); SND.music(id === "map" ? mapWorld : 0);
+  }
+  document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b){ SND.play("click"); show(b.dataset.go); } });
+
+  /* ---------- accueil : mare animée ---------- */
+  let homeRaf = 0;
+  function renderHome(){
+    const cv = $("homeCv"), c = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
+    const frogs = [{ t: "rainette", x: .25, y: .62 }, { t: "dendrobate", x: .72, y: .58 }, { t: "verre", x: .5, y: .78 }, { t: "tresor", x: .15, y: .86 }, { t: "volante", x: .85, y: .84 }].map((f, i) => ({ ...f, ph: i * 1.7, hop: 0, nx: f.x, ny: f.y }));
+    cancelAnimationFrame(homeRaf);
+    const loop = now => { if (!$("home").classList.contains("on")) return; homeRaf = requestAnimationFrame(loop);
+      const W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== Math.round(W * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+      const t = now / 1000; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#8EDFD0"); g.addColorStop(.45, "#5DB7A4"); g.addColorStop(1, "#3E9C8E"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+      for (let i = 0; i < 9; i++){ const r = ((t * .25 + i / 9) % 1); c.globalAlpha = (1 - r) * .35; c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.ellipse(W * RND.hash(i, 1), H * (.45 + RND.hash(i, 2) * .5), 10 + r * 50, (10 + r * 50) * .35, 0, 0, 7); c.stroke(); } c.globalAlpha = 1;
+      for (let i = 0; i < 7; i++){ const x = W * RND.hash(i, 5), y = H * (.5 + RND.hash(i, 6) * .45), r = W * .07; RND.ell(c, x, y + 3, r, r * .5, "rgba(0,0,0,.12)"); c.fillStyle = "#55B55A"; c.beginPath(); c.moveTo(x, y); c.ellipse(x, y, r, r * .5, 0, .4 + i, 6.0 + i); c.closePath(); c.fill(); if (i % 3 === 0){ RND.circ(c, x + r * .3, y - r * .15, r * .18, "#FF9EC7"); RND.circ(c, x + r * .3, y - r * .15, r * .07, "#FFE066"); } }
+      for (let k = 0; k < 6; k++){ const x = W * (.04 + k * .19), sw = Math.sin(t * 1.2 + k) * 4; c.strokeStyle = "#3E8C3A"; c.lineWidth = 3; c.beginPath(); c.moveTo(x, H); c.quadraticCurveTo(x + sw, H - 60, x + sw * 2, H - 110 - (k % 3) * 20); c.stroke(); RND.ell(c, x + sw * 2, H - 110 - (k % 3) * 20, 4, 11, "#8A5A2B"); }
+      for (const f of frogs){ f.hop -= 1 / 60; if (f.hop <= -2 - RND.hash(f.ph, t | 0) * 3){ f.hop = .6; f.ox = f.x; f.oy = f.y; f.nx = Math.max(.1, Math.min(.9, f.x + (Math.random() - .5) * .3)); f.ny = Math.max(.55, Math.min(.9, f.y + (Math.random() - .5) * .15)); }
+        let x = f.x, y = f.y, lift = 0; if (f.hop > 0){ const k = 1 - f.hop / .6; x = f.ox + (f.nx - f.ox) * k; y = f.oy + (f.ny - f.oy) * k; lift = Math.sin(k * Math.PI) * .08; if (k >= .99){ f.x = f.nx; f.y = f.ny; } }
+        RND.frog(c, f.t, x * W, (y - lift) * H, Math.min(W, H) * .16, { time: t, ph: f.ph, face: f.nx > f.x ? 1 : -1, ...META.look(f.t) }); }
+    }; homeRaf = requestAnimationFrame(loop);
+  }
+
+  /* ---------- carte des mondes ---------- */
+  const PADS = [[.2, .93], [.5, .84], [.8, .75], [.5, .66], [.2, .57], [.5, .48], [.8, .39], [.5, .3], [.2, .21], [.52, .08]];
+  function renderMap(){
+    const pages = $("pages"); pages.innerHTML = "";
+    WORLDS.forEach((W, w) => {
+      const pg = document.createElement("div"); pg.className = "page th-" + W.theme; const open = META.worldOpen(w);
+      const st = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].reduce((a, k) => a + (D.stars[w * 10 + k] || 0), 0);
+      let svg = `<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${PADS.map(p => p[0] * 100 + "," + p[1] * 100).join(" ")}" /></svg>`;
+      pg.innerHTML = `<div class="wh"><h2>${W.n}</h2><p>${W.sub} · ${ICON.star}${st}/30</p></div>${svg}`;
+      PADS.forEach(([x, y], k) => { const i = w * 10 + k, L = LEVELS[i], ok = open && META.levelOpen(i), s = D.stars[i] || 0;
+        const b = document.createElement("button"); b.className = "pad" + (ok ? "" : " locked") + (L.boss ? " boss" : "") + (ok && !D.done[i] ? " next" : ""); b.style.left = (8 + x * 84) + "%"; b.style.top = (9 + y * 78) + "%";
+        b.innerHTML = `<span class="num">${ok ? k + 1 : ICON.lock}</span><span class="pst">${[1, 2, 3].map(q => `<i class="${q <= s ? "on" : ""}">★</i>`).join("")}</span>${D.best[i] ? `<span class="rec">∞${D.best[i]}</span>` : ""}${D.hardDone[i] ? `<span class="crown">👑</span>` : ""}`;
+        b.onclick = () => { SND.play("click"); if (!ok){ toast(open ? "Termine d'abord le niveau précédent" : "Bats le chef du monde précédent"); return; } levelCard(i); };
+        pg.appendChild(b); });
+      if (!open){ const lk = document.createElement("div"); lk.className = "wlock"; lk.innerHTML = `${ICON.lock}<b>Bats le chef de ${WORLDS[w - 1].n}</b>`; pg.appendChild(lk); }
+      pages.appendChild(pg);
+    });
+    const last = Math.max(0, ...Object.keys(D.done).map(Number).map(i => Math.min(3, Math.floor((i + 1) / 10))));
+    if (mapWorld === null) mapWorld = last; goWorld(mapWorld, true);
+  }
+  function goWorld(w, instant){ mapWorld = Math.max(0, Math.min(3, w)); const p = $("pages"); p.style.transition = instant ? "none" : ""; p.style.transform = `translateX(${-mapWorld * 100}%)`;
+    $("mPrev").style.visibility = mapWorld ? "visible" : "hidden"; $("mNext").style.visibility = mapWorld < 3 ? "visible" : "hidden"; document.querySelectorAll("#mDots i").forEach((d, k) => d.classList.toggle("on", k === mapWorld)); SND.music(mapWorld); }
+  $("mPrev").onclick = () => goWorld(mapWorld - 1); $("mNext").onclick = () => goWorld(mapWorld + 1);
+  (() => { let sx = null; const el = $("pages"); el.addEventListener("pointerdown", e => sx = e.clientX); el.addEventListener("pointerup", e => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 60) goWorld(mapWorld + (dx < 0 ? 1 : -1)); }); })();
+
+  function levelCard(i){
+    const L = LEVELS[i], s = D.stars[i] || 0, types = [...new Set(L.pool.map(p => p.t).concat(L.minis, L.boss ? [L.boss] : []))];
+    const tags = []; if (types.some(t => BUGS[t].fly || BUGS[t].morph)) tags.push("volants"); if (types.some(t => BUGS[t].armor)) tags.push("blindés"); if (types.some(t => BUGS[t].camo)) tags.push("camouflés"); if (L.tun.length || types.some(t => BUGS[t].dig)) tags.push("souterrains");
+    lvlAd = false; if (!D.done[i]) lvlHard = false;
+    modal(`<div class="lch"><small>${WORLDS[L.w].n} · niveau ${L.k + 1}${L.boss ? " · chef" : ""}</small><h2>${L.n}</h2><div class="stars sm">${[1, 2, 3].map(k => `<span class="st${k <= s ? " on" : ""}">★</span>`).join("")}</div></div>
+      <p class="sub">${L.d}</p>
+      <div class="diff"><button id="dN" class="${lvlHard ? "" : "on"}">Normal</button><button id="dH" class="hard${lvlHard ? " on" : ""}${D.done[i] ? "" : " off"}">Difficile${D.hardDone[i] ? " 👑" : ""}</button></div>
+      <div class="info"><span>${L.waves} vagues</span>${D.best[i] ? `<span>Record sans fin : vague ${D.best[i]}</span>` : ""}${lvlHard ? `<span>Insectes +60 % de vie</span>` : ""}</div>
+      <div class="bugs">${types.map(t => `<div class="bg${BUGS[t].boss ? " boss" : BUGS[t].mini ? " mini" : ""}" title="${BUGS[t].n}"><img src="${RND.bugIcon(t, 72)}" alt=""><small>${BUGS[t].n}</small></div>`).join("")}</div>
+      ${tags.length ? `<p class="warn">À prévoir : ${tags.join(", ")}</p>` : ""}
+      <div class="chal${D.lch[i] ? " ok" : ""}"><b>${D.lch[i] ? "✓ Défi réussi" : "Défi du niveau · +25 " + ICON.pebble}</b><span>${META.challengeText(L.ch)}</span></div>
+      <button class="lbbtn" id="lLb">🏆 Classement du mode sans fin</button>
+      <button class="ad" id="lAd">▶ Pub (test) : +100 ${ICON.dew} au départ</button>
+      <div class="col"><button class="big" id="lPlay">Jouer</button><button id="lClose">Retour</button></div>`);
+    $("lAd").onclick = () => fakeAd(() => { lvlAd = true; levelCard2(i); });
+    $("dN").onclick = () => { lvlHard = false; levelCard(i); }; $("dH").onclick = () => { if (!D.done[i]){ toast("Gagne d'abord le niveau en normal"); return; } lvlHard = true; levelCard(i); };
+    $("lLb").onclick = () => lbModal("L" + (i + 1), `${L.n} · sans fin`, "vague", () => levelCard(i));
+    $("lPlay").onclick = () => play(i); $("lClose").onclick = closeModal;
+  }
+  function levelCard2(i){ const h = lvlHard; levelCard(i); lvlHard = h; lvlAd = true; $("lAd").outerHTML = `<p class="warn ok">+100 ${ICON.dew} au départ : activé</p>`; }
+  function play(i){ closeModal(); const ad = lvlAd, hard = lvlHard && !!D.done[i]; lvlAd = false; document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); GAME.start(i, { adDew: ad, hard }); }
+
+  /* ---------- classement en ligne ---------- */
+  async function lbModal(board, title, unit, back){
+    modal(`<h2>🏆 Classement</h2><p class="sub">${title}</p><div class="lbl-list" id="lbList"><div><span>Chargement…</span></div></div><div class="col"><button id="lbBack">Retour</button></div>`);
+    $("lbBack").onclick = () => { closeModal(); if (back) back(); };
+    const r = await LB.top(board), el = $("lbList"); if (!el) return;
+    if (r.err){ el.innerHTML = `<div><span>${r.err}</span></div>`; return; }
+    if (!r.rows.length){ el.innerHTML = `<div><span>Personne pour l'instant. Sois le premier !</span></div>`; return; }
+    const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    el.innerHTML = r.rows.map((x, k) => `<div class="${x.id === r.uid ? "me" : ""}"><i>${["🥇", "🥈", "🥉"][k] || k + 1}</i><span>${esc(x.name)}</span><b>${unit} ${x.score}</b></div>`).join("") +
+      (r.me && r.me.rank > 20 ? `<div class="me"><i>${r.me.rank}</i><span>${esc(D.profile.name)} (toi)</span><b>${unit} ${r.me.score}</b></div>` : "");
+    if (LB.nameErr(D.profile.name)) el.insertAdjacentHTML("afterend", `<p class="warn">Pour apparaître, choisis un nom valide dans ton profil (3 à 16 lettres).</p>`);
+  }
+  /* ---------- coffre quotidien ---------- */
+  function chestModal(){
+    const st = META.chestState();
+    modal(`<h2>Coffre du jour</h2><div class="chest">🎁</div><p class="sub">${st.avail ? `Jour ${st.day} d'affilée !` : "Reviens demain pour le prochain coffre."}</p>
+      <div class="chestrow">${CHEST.map((g, k) => `<div class="${k + 1 < st.day || (!st.avail && k + 1 === st.day) ? "done" : k + 1 === st.day && st.avail ? "today" : ""}">J${k + 1}<b>${g}</b>${ICON.pebble}</div>`).join("")}</div>
+      <p class="note">Ouvre-le chaque jour : plus tu reviens d'affilée, plus il est gros. Un jour manqué et on recommence au jour 1.</p>
+      <div class="col">${st.avail ? `<button class="big" id="chOpen">Ouvrir (+${CHEST[st.day - 1]} galets)</button>` : ""}<button id="chClose">Fermer</button></div>`);
+    if ($("chOpen")) $("chOpen").onclick = () => { const g = META.claimChest(); SND.play("chest"); closeModal(); toast(`+${g} galets !`); refreshTop(); };
+    $("chClose").onclick = closeModal;
+  }
+  /* ---------- niveau du jour ---------- */
+  function dailyCard(){
+    if (!D.done[0]){ toast("Termine d'abord le premier niveau"); return; }
+    const info = META.dailyInfo(), B = LEVELS[info.base];
+    modal(`<div class="lch"><small>${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</small><h2>Niveau du jour</h2></div>
+      <p class="sub">Le terrain de <b>${B.n}</b> (${WORLDS[B.w].n}), avec une règle spéciale :</p>
+      <div class="chal"><b>${info.rule.n}</b><span>${info.rule.d}</span></div>
+      <p class="sub">Les vagues ne s'arrêtent jamais : tiens le plus longtemps possible ! Ton score est la dernière vague tenue.</p>
+      <div class="info"><span>${info.played ? `Ton record du jour : vague ${info.best}` : "Pas encore joué aujourd'hui · +20 " + ICON.pebble}</span></div>
+      <button class="lbbtn" id="dyLb">🏆 Classement du jour</button>
+      <div class="col"><button class="big" id="dyPlay">Jouer</button><button id="dyClose">Retour</button></div>`);
+    $("dyLb").onclick = () => lbModal("D" + info.key, "Niveau du jour", "vague", dailyCard);
+    $("dyPlay").onclick = () => { closeModal(); document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); GAME.start(info.base, { daily: info }); };
+    $("dyClose").onclick = closeModal;
+  }
+  $("hDaily").onclick = () => { SND.play("click"); dailyCard(); };
+  $("hChest").onclick = () => { SND.play("click"); chestModal(); };
+  /* ---------- album ---------- */
+  const ALBUM_ORDER = ["fourmi", "mouche", "scarabee", "moustique", "chenille", "papillon", "porteuse", "phasme", "araignee", "coccinelle", "courtiliere", "soldat", "grosScarabee", "guepe", "mante", "bousier", "frelon", "reine"];
+  function renderAlbum(){
+    const n = ALBUM_ORDER.filter(t => D.album[t]).length;
+    $("albumBody").innerHTML = `<p class="note">${n} / ${ALBUM_ORDER.length} insectes découverts. Mange un insecte pour la première fois pour remplir sa page.</p><div class="album">` +
+      ALBUM_ORDER.map(t => { const B = BUGS[t], got = D.album[t];
+        return `<div class="acard${got ? "" : " lock"}${B.boss ? " boss" : B.mini ? " mini" : ""}"><img src="${RND.bugIcon(t, 96)}" alt=""><b>${got ? B.n : "???"}</b><p>${got ? ALBUM[t] : "Pas encore rencontré."}</p>${got ? `<small>${B.d} · ${got.toLocaleString("fr-FR")} mangé${got > 1 ? "s" : ""}</small>` : ""}</div>`; }).join("") + `</div>`;
+  }
+
+  /* ---------- boutique ---------- */
+  function renderShop(){
+    document.querySelectorAll("#shopTabs button").forEach(b => b.classList.toggle("on", b.dataset.t === shopTab));
+    const body = $("shopBody"); let h = "";
+    if (shopTab === "frogs"){
+      h = FROG_ORDER.map(t => { const F = FROGS[t], own = META.owned(t), tg = [F.tg.includes("g") ? "sol" : "", F.tg.includes("a") ? "volants" : "", F.tg.includes("u") ? "sous terre" : ""].filter(Boolean).join(" · ") || "n'attaque pas";
+        return `<div class="card"><img src="${RND.frogIcon(t, 120, META.look(t))}" alt=""><div class="ct"><b>${F.n}</b><small class="role">${F.role} · vise : ${tg}</small><p>${F.d}</p><small>Prix en jeu : ${ICON.dew}${F.cost}</small></div>
+          ${own ? `<span class="owned">✓</span>` : `<button class="buy${D.gal < F.gal ? " off" : ""}" data-frog="${t}">${ICON.pebble}${F.gal}</button>`}</div>`; }).join("");
+    } else if (shopTab === "ups"){
+      h = FROG_ORDER.filter(t => META.owned(t)).map(t => { const F = FROGS[t];
+        const cell = (step, title, d) => { const own = META.upOwned(t, step), pre = META.upPrereq(t, step), cost = META.upCost(t, step);
+          return `<div class="node${own ? " own" : pre ? "" : " lock"}"><b>${title}</b><small>${d}</small>${own ? `<span class="owned">✓</span>` : `<button class="buy${!pre || D.gal < cost ? " off" : ""}" data-up="${t}.${step}">${pre ? "" : "🔒 "}${ICON.pebble}${cost}</button>`}</div>`; };
+        return `<div class="tree"><div class="th"><img src="${RND.frogIcon(t, 64, META.look(t))}" alt=""><b>${F.n}</b></div>
+          <div class="row">${cell("c1", "Amélioration 1", F.lv[0].d)}${cell("c2", "Amélioration 2", F.lv[1].d)}</div>
+          <div class="paths"><div class="pa"><i class="pA">${F.A.n}</i>${cell("A1", "Voie A · 1", F.A.t[0].d)}${cell("A2", "Voie A · 2", F.A.t[1].d)}</div><div class="pa"><i class="pB">${F.B.n}</i>${cell("B1", "Voie B · 1", F.B.t[0].d)}${cell("B2", "Voie B · 2", F.B.t[1].d)}</div></div></div>`; }).join("")
+        + `<p class="note">Une amélioration débloquée ici se paie ensuite en rosée pendant les niveaux.</p>`;
+    } else if (shopTab === "bonus"){
+      h = Object.entries(BONUSES).map(([k, B]) => { const lv = D.bonus[k], max = lv >= B.max;
+        return `<div class="card"><div class="bicon">${k === "tad" ? ICON.tad : k === "dew" ? ICON.dew : k === "speed" ? "⚡" : "🍽️"}</div><div class="ct"><b>${B.n}</b><p>${B.d}</p><div class="lvbar">${Array.from({ length: B.max }, (_, q) => `<i class="${q < lv ? "on" : ""}"></i>`).join("")}</div></div>
+          ${max ? `<span class="owned">MAX</span>` : `<button class="buy${D.gal < B.cost[lv] ? " off" : ""}" data-bonus="${k}">${ICON.pebble}${B.cost[lv]}</button>`}</div>`; }).join("");
+    } else if (shopTab === "looks"){
+      h = `<p class="note">Touche une grenouille pour changer son chapeau et sa couleur.</p><div class="looks">` + FROG_ORDER.filter(t => META.owned(t)).map(t => `<button class="lk${t === renderShop.lt ? " on" : ""}" data-lt="${t}"><img src="${RND.frogIcon(t, 80, META.look(t))}" alt=""></button>`).join("") + `</div>`;
+      const t = renderShop.lt || "rainette", lk = META.look(t);
+      h += `<div class="preview"><img src="${RND.frogIcon(t, 160, lk)}" alt=""><b>${FROGS[t].n}</b></div><h3>Chapeaux</h3><div class="opts">` + HATS.map(x => { const own = D.hats[x.id], on = (lk.hat || "none") === x.id;
+        return `<button class="opt${on ? " on" : ""}" data-hat="${x.id}"><span>${x.n}</span>${own ? (on ? "✓" : "Mettre") : `${ICON.pebble}${x.cost}`}</button>`; }).join("") + `</div><h3>Couleurs</h3><div class="opts">` +
+        SKINS.map(x => { const own = D.skins[x.id], on = (lk.skin || "base") === x.id; return `<button class="opt${on ? " on" : ""}" data-skin="${x.id}"><span>${x.n}</span>${own ? (on ? "✓" : "Mettre") : `${ICON.pebble}${x.cost}`}</button>`; }).join("") + `</div>`;
+    } else if (shopTab === "packs"){
+      h = `<p class="note">Version web de test : aucun paiement réel. Dans l'application, ces boutons ouvriront le vrai achat.</p>` +
+        [[500, "Petit sac de galets", "0,99 €"], [1500, "Seau de galets", "2,99 €"], [5000, "Coffre de galets", "7,99 €"]].map(([n, t, p]) => `<div class="card"><div class="bicon">${ICON.pebble}</div><div class="ct"><b>${t}</b><p>${fmt(n)} galets</p></div><button class="buy" data-pack="${n}">${p}<small>(test)</small></button></div>`).join("") +
+        `<div class="card"><div class="bicon">⏩</div><div class="ct"><b>Vitesse ×3</b><p>Ajoute la vitesse ×3 en plus du ×2 pendant les niveaux.</p></div>${D.speed3 ? `<span class="owned">✓</span>` : `<button class="buy" data-speed3="1">1,99 €<small>(test)</small></button>`}</div>` +
+        `<div class="card"><div class="bicon">▶</div><div class="ct"><b>Galets gratuits</b><p>Regarde une pub pour gagner 20 galets.</p></div><button class="buy" data-adgal="1">Pub (test)</button></div>`;
+    }
+    body.innerHTML = h;
+    body.querySelectorAll("[data-frog]").forEach(b => b.onclick = () => { if (META.buyFrog(b.dataset.frog)){ SND.play("coin"); toast(FROGS[b.dataset.frog].n + " débloquée !"); } else toast("Pas assez de galets"); renderShop(); refreshTop(); });
+    body.querySelectorAll("[data-up]").forEach(b => b.onclick = () => { const [t, s] = b.dataset.up.split("."); if (!META.upPrereq(t, s)){ toast("Débloque d'abord l'amélioration précédente"); return; } if (META.buyUp(t, s)){ SND.play("upgrade"); } else toast("Pas assez de galets"); renderShop(); refreshTop(); });
+    body.querySelectorAll("[data-bonus]").forEach(b => b.onclick = () => { if (META.buyBonus(b.dataset.bonus)) SND.play("upgrade"); else toast("Pas assez de galets"); renderShop(); refreshTop(); });
+    body.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => { renderShop.lt = b.dataset.lt; renderShop(); });
+    body.querySelectorAll("[data-hat]").forEach(b => b.onclick = () => { const id = b.dataset.hat, t = renderShop.lt || "rainette"; if (!D.hats[id] && !META.buyHat(id)){ toast("Pas assez de galets"); return; } META.equip(t, "hat", id); SND.play("click"); renderShop(); refreshTop(); });
+    body.querySelectorAll("[data-skin]").forEach(b => b.onclick = () => { const id = b.dataset.skin, t = renderShop.lt || "rainette"; if (!D.skins[id] && !META.buySkin(id)){ toast("Pas assez de galets"); return; } META.equip(t, "skin", id); SND.play("click"); renderShop(); refreshTop(); });
+    body.querySelectorAll("[data-pack]").forEach(b => b.onclick = () => { D.gal += +b.dataset.pack; META.save(); SND.play("coin"); toast(`+${fmt(+b.dataset.pack)} galets (test)`); refreshTop(); });
+    body.querySelectorAll("[data-speed3]").forEach(b => b.onclick = () => { D.speed3 = true; META.save(); toast("Vitesse ×3 ajoutée (test)"); renderShop(); });
+    body.querySelectorAll("[data-adgal]").forEach(b => b.onclick = () => fakeAd(() => { D.gal += 20; META.save(); toast("+20 galets"); refreshTop(); }));
+  }
+  document.querySelectorAll("#shopTabs button").forEach(b => b.onclick = () => { shopTab = b.dataset.t; SND.play("click"); renderShop(); });
+
+  /* ---------- défis et succès ---------- */
+  function renderQuests(){
+    document.querySelectorAll("#questTabs button").forEach(b => b.classList.toggle("on", b.dataset.t === questTab));
+    const body = $("questBody"); let h = "";
+    const row = (it, kind) => `<div class="quest${it.got ? " got" : it.done ? " done" : ""}"><div class="qt"><b>${it.text || it.n}</b>${it.d && kind === "ach" ? `<small>${it.d}</small>` : ""}<div class="qbar"><i style="width:${Math.round(it.v / (it.n || it.goal) * 100)}%"></i></div><small>${fmt(it.v)} / ${fmt(it.n || it.goal)}</small></div>
+      ${it.got ? `<span class="owned">✓</span>` : `<button class="buy${it.done ? "" : " off"}" data-claim="${kind}:${it.id}">${ICON.pebble}${it.gal}</button>`}</div>`;
+    if (questTab === "daily") h = `<p class="note">Nouveaux défis chaque jour.</p>` + META.periodList("daily").map(it => row(it, "daily")).join("");
+    if (questTab === "weekly") h = `<p class="note">Nouveaux défis chaque lundi.</p>` + META.periodList("weekly").map(it => row(it, "weekly")).join("");
+    if (questTab === "ach") h = META.achList().map(it => row(it, "ach")).join("");
+    if (questTab === "levels") h = `<p class="note">Chaque niveau a son défi (+25 galets la première fois).</p>` + LEVELS.map((L, i) => `<div class="quest${D.lch[i] ? " got" : ""}"><div class="qt"><b>${WORLDS[L.w].n.replace(/^L[ae]s? /, "")} ${L.k + 1} · ${L.n}</b><small>${META.challengeText(L.ch)}</small></div><span class="owned">${D.lch[i] ? "✓" : META.levelOpen(i) && META.worldOpen(L.w) ? "" : ICON.lock}</span></div>`).join("");
+    body.innerHTML = h;
+    body.querySelectorAll("[data-claim]").forEach(b => b.onclick = () => { const [k, id] = b.dataset.claim.split(":"); const g = k === "ach" ? META.claimAch(id) : META.claimPeriod(k, id); if (g){ SND.play("coin"); toast(`+${g} galets !`); } renderQuests(); refreshTop(); });
+  }
+  document.querySelectorAll("#questTabs button").forEach(b => b.onclick = () => { questTab = b.dataset.t; SND.play("click"); renderQuests(); });
+
+  /* ---------- profil ---------- */
+  function renderProfile(){
+    const st = D.stats, mins = Math.round(st.playTime / 60);
+    $("profBody").innerHTML = `<div class="prof"><img src="${RND.frogIcon(D.profile.av, 160, META.look(D.profile.av))}" alt=""><input id="pName" maxlength="16" value="${D.profile.name.replace(/"/g, "")}" aria-label="Nom du héros"></div>
+      <h3>Avatar</h3><div class="looks">${FROG_ORDER.filter(t => META.owned(t)).map(t => `<button class="lk${t === D.profile.av ? " on" : ""}" data-av="${t}"><img src="${RND.frogIcon(t, 72, META.look(t))}" alt=""></button>`).join("")}</div>
+      <h3>Statistiques</h3><div class="stats">
+      ${[["Insectes mangés", st.kills], ["Volants mangés", st.flyKills], ["Chefs et mini-chefs", st.bossKills], ["Étoiles", META.totalStars() + " / 120"], ["Niveaux gagnés", st.wins], ["Meilleure vague sans fin", st.bestWave || "—"], ["Grenouilles posées", st.built], ["Améliorations", st.upgrades], ["Rosée ramassée", st.dewTotal], ["Temps de jeu", mins + " min"]].map(([a, b]) => `<div><small>${a}</small><b>${typeof b === "number" ? fmt(b) : b}</b></div>`).join("")}</div>`;
+    $("pName").onchange = e => { D.profile.name = e.target.value.trim().replace(/\s+/g, " ") || "Léo"; META.save(); const er = LB.nameErr(D.profile.name); toast(er ? `Nom enregistré. Pour le classement : ${er}` : "Nom enregistré"); };
+    document.querySelectorAll("[data-av]").forEach(b => b.onclick = () => { D.profile.av = b.dataset.av; META.save(); renderProfile(); });
+  }
+  /* ---------- paramètres ---------- */
+  function renderSettings(){
+    $("setBody").innerHTML = `<div class="opts col">
+      <label class="tg"><span>Sons</span><input type="checkbox" id="sSnd" ${D.set.sound ? "checked" : ""}><i></i></label>
+      <label class="tg"><span>Musique</span><input type="checkbox" id="sMus" ${D.set.music ? "checked" : ""}><i></i></label>
+      <label class="tg"><span>Vibrations</span><input type="checkbox" id="sVib" ${D.set.vib ? "checked" : ""}><i></i></label>
+      <label class="tg sel"><span>Langue</span><select id="sLang"><option value="fr">Français</option><option value="en" disabled>English (bientôt)</option><option value="es" disabled>Español (bientôt)</option></select></label></div>
+      <h3>Revoir</h3><div class="col"><button id="sTut">Rejouer le tutoriel au niveau 1</button><button id="sStory">Revoir les dialogues de l'histoire</button></div>
+      <h3>Partie</h3><div class="col"><button class="danger" id="sReset">Recommencer la partie à zéro</button></div><p class="note">Croâ Défense · version web de test</p>`;
+    $("sSnd").onchange = e => { D.set.sound = e.target.checked; SND.set("sound", D.set.sound); META.save(); };
+    $("sMus").onchange = e => { D.set.music = e.target.checked; SND.set("music", D.set.music); META.save(); };
+    $("sVib").onchange = e => { D.set.vib = e.target.checked; META.save(); };
+    $("sTut").onclick = () => { D.tut = 0; delete D.story.w0_intro; META.save(); toast("Le tutoriel reviendra au niveau 1"); };
+    $("sStory").onclick = () => { D.story = {}; META.save(); toast("Les dialogues réapparaîtront"); };
+    $("sReset").onclick = () => confirmBox("Tout recommencer ?", "Galets, étoiles, grenouilles et améliorations seront effacés. Impossible de revenir en arrière.", "Tout effacer", () => { META.reset(); location.reload(); });
+  }
+
+  /* ---------- démarrage ---------- */
+  function init(){
+    document.querySelectorAll(".pill").forEach(p => p.innerHTML = `<span class="galN">0</span>${ICON.pebble}`);
+    D = META.load(); SND.set("sound", D.set.sound); SND.set("music", D.set.music); mapWorld = null;
+    document.addEventListener("pointerdown", () => SND.ctx(), { once: true });
+    show("home");
+  }
+  return { init, show, toast, modal, closeModal, busy, say, fakeAd, refreshTop, confirmBox, lbModal, dailyCard };
+})();
+window.addEventListener("load", () => UI.init());

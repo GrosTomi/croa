@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Croâ Défense</title>
+<meta name="theme-color" content="#5DB7A4">
+<meta name="description" content="Des grenouilles qui mangent des insectes pour protéger leurs têtards : un tower defense mignon et stratégique.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== Accueil ===== -->
+<section id="home" class="screen">
+  <canvas id="homeCv"></canvas>
+  <div class="hometop"><button class="gear" data-go="settings" aria-label="Paramètres"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.6 4.8l1.8 1.4-2 3.4-2.1-.8a7.6 7.6 0 0 1-2 1.2l-.3 2.3h-4l-.3-2.3a7.6 7.6 0 0 1-2-1.2l-2.1.8-2-3.4 1.8-1.4a7.7 7.7 0 0 1 0-2.6L1.6 9.3l2-3.4 2.1.8a7.6 7.6 0 0 1 2-1.2L8 3.2h4l.3 2.3a7.6 7.6 0 0 1 2 1.2l2.1-.8 2 3.4-1.8 1.4a7.7 7.7 0 0 1 0 2.6z" fill="#fff"/></svg></button><span class="pill"></span></div>
+  <div class="title"><h1>Croâ<br><span>Défense</span></h1><p>Protège les têtards du marais !</p></div>
+  <div class="homebtns">
+    <button class="big play" data-go="map">Jouer</button>
+    <div class="row3">
+      <button class="daily" id="hDaily">Niveau du jour</button>
+      <button data-go="album">Album</button>
+    </div>
+    <div class="row3">
+      <button data-go="shop">Boutique</button>
+      <button data-go="quests">Défis<span class="qBadge badge"></span></button>
+    </div>
+    <div class="row3">
+      <button data-go="profile">Profil</button>
+      <button id="hChest">Coffre<span class="cBadge badge">!</span></button>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Carte des mondes ===== -->
+<section id="map" class="screen">
+  <header class="top"><button class="back" data-go="home" aria-label="Retour">‹</button><h2>Les mondes</h2><span class="pill"><span class="galN">0</span>🪨</span></header>
+  <div class="mapwrap"><div id="pages"></div>
+    <button class="arrow l" id="mPrev" aria-label="Monde précédent">‹</button><button class="arrow r" id="mNext" aria-label="Monde suivant">›</button>
+    <div id="mDots"><i></i><i></i><i></i><i></i></div></div>
+  <nav class="mapnav"><button data-go="shop">Boutique</button><button data-go="quests">Défis<span class="qBadge badge"></span></button></nav>
+</section>
+
+<!-- ===== Boutique ===== -->
+<section id="shop" class="screen">
+  <header class="top"><button class="back" data-go="home" aria-label="Retour">‹</button><h2>Boutique</h2><span class="pill"><span class="galN">0</span>🪨</span></header>
+  <nav class="tabs" id="shopTabs"><button data-t="frogs">Grenouilles</button><button data-t="ups">Améliorations</button><button data-t="bonus">Bonus</button><button data-t="looks">Apparences</button><button data-t="packs">Galets</button></nav>
+  <div class="body" id="shopBody"></div>
+</section>
+
+<!-- ===== Défis ===== -->
+<section id="quests" class="screen">
+  <header class="top"><button class="back" data-go="home" aria-label="Retour">‹</button><h2>Défis et succès</h2><span class="pill"><span class="galN">0</span>🪨</span></header>
+  <nav class="tabs" id="questTabs"><button data-t="daily">Du jour</button><button data-t="weekly">De la semaine</button><button data-t="ach">Succès</button><button data-t="levels">Niveaux</button></nav>
+  <div class="body" id="questBody"></div>
+</section>
+
+<!-- ===== Album ===== -->
+<section id="album" class="screen">
+  <header class="top"><button class="back" data-go="home" aria-label="Retour">‹</button><h2>Album des insectes</h2><span class="pill"></span></header>
+  <div class="body" id="albumBody"></div>
+</section>
+
+<!-- ===== Profil ===== -->
+<section id="profile" class="screen">
+  <header class="top"><button class="back" data-go="home" aria-label="Retour">‹</button><h2>Profil</h2><span class="pill"><span class="galN">0</span>🪨</span></header>
+  <div class="body" id="profBody"></div>
+</section>
+
+<!-- ===== Paramètres ===== -->
+<section id="settings" class="screen">
+  <header class="top"><button class="back" data-go="home" aria-label="Retour">‹</button><h2>Paramètres</h2><span></span></header>
+  <div class="body" id="setBody"></div>
+</section>
+
+<!-- ===== Niveau ===== -->
+<div id="game">
+  <canvas id="cv"></canvas>
+  <div id="hud">
+    <button class="hb" id="bPause" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+    <div class="hp" id="hTad"></div><div class="hp" id="hDew"></div><div class="hp" id="hWave"></div>
+    <button class="hb sp" id="bSpeed">×1</button>
+  </div>
+  <div id="banner"></div>
+  <div id="bottom"><div id="preview"></div><button id="bLaunch">Lancer la vague 1</button><div id="bar"></div></div>
+  <div id="fmenu"></div>
+  <div id="ghost"></div>
+</div>
+
+<div id="talk"></div>
+<div id="modal"><div id="modalBox"></div></div>
+<div id="toast"></div>
+
+<script src="js/data.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/balance.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/render.js"></script>
+<script src="js/story.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/meta.js"></script>
+<script src="js/lb.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "Croâ Défense",
+  "short_name": "Croâ Défense",
+  "description": "Des grenouilles qui mangent des insectes pour protéger leurs têtards.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#5DB7A4",
+  "theme_color": "#5DB7A4",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

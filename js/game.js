@@ -254,6 +254,7 @@ const GAME = (() => {
     c.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
     let sx = 0, sy = 0; if (shake > 0){ shake -= dt; sx = (Math.random() - .5) * 6; sy = (Math.random() - .5) * 6; }
     c.translate(sx, sy); c.drawImage(bgc, 0, 0, R.W, R.H);
+    RND.ambient(c, WORLDS[LV.w].theme, R, time);
     // nid : têtards
     const nx = px(S.nest.x), ny = py(S.nest.y), show = Math.min(12, Math.ceil(S.tad / S.maxTad * 12));
     for (let i = 0; i < show; i++){ const a = time * 1.5 + i * 2.1, r = cs * (.12 + (i % 3) * .07); RND.ell(c, nx + Math.cos(a) * r * 1.4, ny + Math.sin(a) * r * .6, cs * .045, cs * .035, "#2B2140"); }

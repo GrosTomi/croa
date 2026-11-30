@@ -42,21 +42,45 @@ const UI = (() => {
   document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b){ SND.play("click"); show(b.dataset.go); } });
 
   /* ---------- accueil : mare animée ---------- */
-  let homeRaf = 0;
+  let homeRaf = 0, homeBg = null;
+  function homeBackground(W, H, dpr){
+    const cv = document.createElement("canvas"); cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext("2d"); c.scale(dpr, dpr); const hz = H * .4;
+    const sky = c.createLinearGradient(0, 0, 0, hz); sky.addColorStop(0, "#7FD3F0"); sky.addColorStop(1, "#D9F5EF"); c.fillStyle = sky; c.fillRect(0, 0, W, hz);
+    const sun = c.createRadialGradient(W * .78, hz * .3, 0, W * .78, hz * .3, W * .45); sun.addColorStop(0, "rgba(255,246,200,.95)"); sun.addColorStop(.15, "rgba(255,236,160,.6)"); sun.addColorStop(1, "rgba(255,236,160,0)"); c.fillStyle = sun; c.fillRect(0, 0, W, hz);
+    for (let i = 0; i < 5; i++){ const x = RND.hash(i, 1) * W, y = hz * (.15 + RND.hash(i, 2) * .45), s = 20 + RND.hash(i, 3) * 26; c.fillStyle = "rgba(255,255,255,.85)"; [[0, 0, 1], [s * .9, s * .2, .8], [-s * .9, s * .25, .75], [s * .3, -s * .4, .8]].forEach(([dx, dy, k]) => { c.beginPath(); c.arc(x + dx, y + dy, s * k, 0, 7); c.fill(); }); }
+    // rive lointaine avec arbres
+    c.fillStyle = "#6FB87A"; c.beginPath(); c.moveTo(0, hz); for (let x = 0; x <= W; x += 18) c.lineTo(x, hz - 18 - Math.sin(x * .05) * 8 - RND.hash(x, 7) * 10); c.lineTo(W, hz); c.fill();
+    for (let i = 0; i < 14; i++){ const x = RND.hash(i, 4) * W, s = 16 + RND.hash(i, 5) * 22; c.fillStyle = i % 2 ? "#4F9C5E" : "#5FAE6A"; c.beginPath(); c.arc(x, hz - 22 - s * .5, s, 0, 7); c.fill(); c.fillStyle = "#4A7A4E"; c.fillRect(x - 2, hz - 22, 4, 14); }
+    c.fillStyle = "#58A86A"; c.fillRect(0, hz - 6, W, 8);
+    // eau
+    const wa = c.createLinearGradient(0, hz, 0, H); wa.addColorStop(0, "#8EDFD0"); wa.addColorStop(.5, "#5DB7A4"); wa.addColorStop(1, "#3A9282"); c.fillStyle = wa; c.fillRect(0, hz, W, H - hz);
+    c.globalAlpha = .25; c.fillStyle = "#4F9C5E"; c.save(); c.translate(0, hz * 2); c.scale(1, -.35); c.beginPath(); c.moveTo(0, hz); for (let x = 0; x <= W; x += 18) c.lineTo(x, hz - 40 - Math.sin(x * .05) * 8); c.lineTo(W, hz); c.fill(); c.restore(); c.globalAlpha = 1;
+    c.strokeStyle = "rgba(255,255,255,.2)"; c.lineWidth = 2; for (let i = 0; i < 50; i++){ const x = RND.hash(i, 8) * W, y = hz + 10 + RND.hash(i, 9) * (H - hz), w = 12 + RND.hash(i, 10) * 34; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w / 2, y - 3, x + w, y); c.stroke(); }
+    for (let i = 0; i < 6; i++) RND.lotusPad(c, RND.hash(i, 11) * W, hz + 20 + RND.hash(i, 12) * (H - hz) * .25, W * (.04 + RND.hash(i, 13) * .04), RND.hash(i, 14) * 6, "#4FA85A", i % 3 === 0);
+    return cv;
+  }
   function renderHome(){
     const cv = $("homeCv"), c = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
-    const frogs = [{ t: "rainette", x: .25, y: .62 }, { t: "dendrobate", x: .72, y: .58 }, { t: "verre", x: .5, y: .78 }, { t: "tresor", x: .15, y: .86 }, { t: "volante", x: .85, y: .84 }].map((f, i) => ({ ...f, ph: i * 1.7, hop: 0, nx: f.x, ny: f.y }));
+    const PADS_H = [[.2, .55], [.7, .52], [.46, .62], [.12, .66], [.86, .63], [.36, .5], [.62, .66]];
+    const frogs = [{ t: "rainette", p: 0 }, { t: "dendrobate", p: 1 }, { t: "verre", p: 2 }, { t: "tresor", p: 3 }, { t: "volante", p: 4 }].map((f, i) => ({ ...f, ph: i * 1.7, hop: -1 - i * .7, from: f.p }));
     cancelAnimationFrame(homeRaf);
     const loop = now => { if (!$("home").classList.contains("on")) return; homeRaf = requestAnimationFrame(loop);
-      const W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== Math.round(W * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-      const t = now / 1000; c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#8EDFD0"); g.addColorStop(.45, "#5DB7A4"); g.addColorStop(1, "#3E9C8E"); c.fillStyle = g; c.fillRect(0, 0, W, H);
-      for (let i = 0; i < 9; i++){ const r = ((t * .25 + i / 9) % 1); c.globalAlpha = (1 - r) * .35; c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.ellipse(W * RND.hash(i, 1), H * (.45 + RND.hash(i, 2) * .5), 10 + r * 50, (10 + r * 50) * .35, 0, 0, 7); c.stroke(); } c.globalAlpha = 1;
-      for (let i = 0; i < 7; i++){ const x = W * RND.hash(i, 5), y = H * (.5 + RND.hash(i, 6) * .45), r = W * .07; RND.ell(c, x, y + 3, r, r * .5, "rgba(0,0,0,.12)"); c.fillStyle = "#55B55A"; c.beginPath(); c.moveTo(x, y); c.ellipse(x, y, r, r * .5, 0, .4 + i, 6.0 + i); c.closePath(); c.fill(); if (i % 3 === 0){ RND.circ(c, x + r * .3, y - r * .15, r * .18, "#FF9EC7"); RND.circ(c, x + r * .3, y - r * .15, r * .07, "#FFE066"); } }
-      for (let k = 0; k < 6; k++){ const x = W * (.04 + k * .19), sw = Math.sin(t * 1.2 + k) * 4; c.strokeStyle = "#3E8C3A"; c.lineWidth = 3; c.beginPath(); c.moveTo(x, H); c.quadraticCurveTo(x + sw, H - 60, x + sw * 2, H - 110 - (k % 3) * 20); c.stroke(); RND.ell(c, x + sw * 2, H - 110 - (k % 3) * 20, 4, 11, "#8A5A2B"); }
-      for (const f of frogs){ f.hop -= 1 / 60; if (f.hop <= -2 - RND.hash(f.ph, t | 0) * 3){ f.hop = .6; f.ox = f.x; f.oy = f.y; f.nx = Math.max(.1, Math.min(.9, f.x + (Math.random() - .5) * .3)); f.ny = Math.max(.55, Math.min(.9, f.y + (Math.random() - .5) * .15)); }
-        let x = f.x, y = f.y, lift = 0; if (f.hop > 0){ const k = 1 - f.hop / .6; x = f.ox + (f.nx - f.ox) * k; y = f.oy + (f.ny - f.oy) * k; lift = Math.sin(k * Math.PI) * .08; if (k >= .99){ f.x = f.nx; f.y = f.ny; } }
-        RND.frog(c, f.t, x * W, (y - lift) * H, Math.min(W, H) * .16, { time: t, ph: f.ph, face: f.nx > f.x ? 1 : -1, ...META.look(f.t) }); }
+      const W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr) || !homeBg){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); homeBg = homeBackground(W, H, dpr); }
+      const t = now / 1000; c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(homeBg, 0, 0); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (let i = 0; i < 7; i++){ const r = ((t * .3 + i / 7) % 1); c.globalAlpha = (1 - r) * .4; c.strokeStyle = "#fff"; c.lineWidth = 1.6; c.beginPath(); c.ellipse(W * RND.hash(i, 1), H * (.5 + RND.hash(i, 2) * .45), 8 + r * 46, (8 + r * 46) * .33, 0, 0, 7); c.stroke(); } c.globalAlpha = 1;
+      const used = new Set(frogs.map(f => f.p));
+      PADS_H.forEach(([x, y], k) => RND.lotusPad(c, x * W, y * H + Math.sin(t + k) * 2, W * .09, k * 1.3, "#55B55A", k === 6));
+      for (const f of frogs){ f.hop += 1 / 60;
+        if (f.hop > 0 && f.hop < .55){ const k = f.hop / .55, A = PADS_H[f.from], B = PADS_H[f.p], x = A[0] + (B[0] - A[0]) * k, y = A[1] + (B[1] - A[1]) * k - Math.sin(k * Math.PI) * .07;
+          RND.frog(c, f.t, x * W, y * H - W * .02, W * .15, { time: t, ph: f.ph, face: B[0] >= A[0] ? 1 : -1, anim: .15, ...META.look(f.t) }); continue; }
+        if (f.hop >= .55){ f.from = f.p; f.hop = -2.5 - Math.random() * 4; }
+        if (f.hop < 0 && f.hop > -.02){ const free = PADS_H.map((_, k) => k).filter(k => !frogs.some(o => o.p === k)); if (free.length){ f.from = f.p; f.p = free[Math.floor(Math.random() * free.length)]; f.hop = 0; SND.play("croak"); } }
+        const P = PADS_H[f.p]; RND.frog(c, f.t, P[0] * W, P[1] * H - W * .02 + Math.sin(t + f.p) * 2, W * .15, { time: t, ph: f.ph, face: P[0] > .5 ? -1 : 1, ...META.look(f.t) }); }
+      for (let k = 0; k < 7; k++){ const side = k < 3, x = side ? W * (.02 + k * .05) : W * (.82 + (k - 3) * .05), sw = Math.sin(t * 1.1 + k) * 4, top = H - 120 - (k % 3) * 26;
+        c.strokeStyle = "#2F7A3A"; c.lineWidth = 3.5; c.lineCap = "round"; c.beginPath(); c.moveTo(x, H); c.quadraticCurveTo(x + sw, H - 70, x + sw * 2, top); c.stroke(); RND.ell(c, x + sw * 2, top, 4.5, 13, "#8A5A2B");
+        c.strokeStyle = "#3E9C4A"; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, H - 20); c.quadraticCurveTo(x - 14 + sw, H - 60, x - 22 + sw, H - 90); c.stroke(); }
+      const dx = (t * 55) % (W + 60) - 30, dy = H * .48 + Math.sin(t * 2) * 18, f = Math.abs(Math.sin(t * 30)); c.strokeStyle = "#3D7BFF"; c.lineWidth = 3; c.beginPath(); c.moveTo(dx - 10, dy); c.lineTo(dx + 10, dy); c.stroke();
+      c.globalAlpha = .55; c.fillStyle = "#EAF6FF"; c.beginPath(); c.ellipse(dx - 2, dy - 6 * f, 8, 3, -.3, 0, 7); c.ellipse(dx - 2, dy + 6 * f, 8, 3, .3, 0, 7); c.fill(); c.globalAlpha = 1;
     }; homeRaf = requestAnimationFrame(loop);
   }
 
@@ -66,6 +90,7 @@ const UI = (() => {
     const pages = $("pages"); pages.innerHTML = "";
     WORLDS.forEach((W, w) => {
       const pg = document.createElement("div"); pg.className = "page th-" + W.theme; const open = META.worldOpen(w);
+      const mw = $("pages").clientWidth || innerWidth, mh = $("pages").clientHeight || innerHeight; pg.style.backgroundImage = `url(${RND.mapBg(W.theme, Math.round(mw), Math.round(mh))})`; pg.style.backgroundSize = "cover";
       const st = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].reduce((a, k) => a + (D.stars[w * 10 + k] || 0), 0);
       let svg = `<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${PADS.map(p => p[0] * 100 + "," + p[1] * 100).join(" ")}" /></svg>`;
       pg.innerHTML = `<div class="wh"><h2>${W.n}</h2><p>${W.sub} · ${ICON.star}${st}/30</p></div>${svg}`;

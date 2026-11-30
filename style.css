@@ -227,3 +227,29 @@ button.lbbtn { width: 100%; margin-top: 6px; background: #E3F3FF; color: #22659A
 .syn { background: #FFF5D6; border-radius: 12px; padding: 6px 8px; margin-top: 8px; font-size: 12.5px; line-height: 1.3; text-align: left; }
 .syn b { color: var(--sun2); }
 .pad .crown { position: absolute; top: -16px; left: -10px; font-size: 18px; filter: drop-shadow(0 2px 0 rgba(0,0,0,.25)); }
+
+/* ---------- passe graphique : nénuphars de la carte, fonds des écrans ---------- */
+.pad { background: none !important; box-shadow: none !important; }
+.pad::before { content: ""; position: absolute; inset: 0; border-radius: 50%; z-index: 0;
+  background: radial-gradient(circle at 38% 32%, #9BEA8C, #4FB955 55%, #2F8A3C 100%);
+  -webkit-mask: conic-gradient(from 300deg, #0000 0 34deg, #000 34deg); mask: conic-gradient(from 300deg, #0000 0 34deg, #000 34deg); }
+.pad::after { content: ""; position: absolute; inset: 6%; border-radius: 50%; z-index: 0; opacity: .25;
+  background: repeating-conic-gradient(from 10deg, #1E5A28 0 2deg, #0000 2deg 40deg);
+  -webkit-mask: conic-gradient(from 300deg, #0000 0 34deg, #000 34deg); mask: conic-gradient(from 300deg, #0000 0 34deg, #000 34deg); }
+.pad > span { position: relative; z-index: 1; }
+.pad { filter: drop-shadow(0 4px 0 rgba(20,60,30,.45)) drop-shadow(0 8px 10px rgba(0,0,0,.2)); }
+.pad.locked::before { background: radial-gradient(circle at 38% 32%, #D4CFE0, #9A93B4 60%, #6E6788 100%); }
+.pad.boss::before { -webkit-mask: none; mask: none; background: radial-gradient(circle at 50% 50%, #FFE066 0 18%, #0000 19%), repeating-conic-gradient(#FF8FB0 0 15deg, #FFC2D4 15deg 30deg); }
+.pad.boss::after { display: none; }
+.pad.boss.locked::before { background: radial-gradient(circle at 50% 50%, #E0DBEA 0 18%, #0000 19%), repeating-conic-gradient(#B9B3CC 0 15deg, #D4CFE0 15deg 30deg); }
+.pad .num { text-shadow: 0 2px 0 rgba(0,0,0,.25), 0 0 6px rgba(0,0,0,.2); }
+.trail polyline { stroke: rgba(255,255,255,.7); }
+.body { background-color: var(--cream); background-image: radial-gradient(circle at 18px 22px, rgba(91,212,106,.09) 0 13px, transparent 14px), radial-gradient(circle at 66px 74px, rgba(111,211,255,.08) 0 19px, transparent 20px), radial-gradient(circle at 92px 18px, rgba(255,111,149,.06) 0 7px, transparent 8px); background-size: 110px 110px; }
+header.top { position: relative; background: linear-gradient(#6CC4B0, var(--pond)); box-shadow: 0 2px 0 rgba(0,0,0,.06); }
+.tabs { background: var(--pond); position: relative; }
+.tabs::after, header.top + .body::before { content: none; }
+.screen > .tabs + .body, .screen > header.top + .body { box-shadow: inset 0 10px 10px -10px rgba(0,0,0,.15); }
+.card, .quest, .tree, .acard, .stats div, .tg, .opt { background: linear-gradient(#FFFFFF, #FFFBF2); }
+#modalBox { background: linear-gradient(#FFFDF6, #FFF4E0); }
+.homebtns button:not(.big):not(.daily) { background: linear-gradient(#FFFFFF, #F4F0FF); }
+.wh h2 { font-size: 28px; text-shadow: 0 3px 0 rgba(0,0,0,.25); }

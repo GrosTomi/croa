@@ -170,6 +170,8 @@ const UI = (() => {
     $("dyClose").onclick = closeModal;
   }
   $("hDaily").onclick = () => { SND.play("click"); dailyCard(); };
+  // premier « Jouer » : la cinématique d'introduction, puis la carte des mondes
+  $("hPlay").onclick = () => { SND.play("click"); if (!D.introSeen && typeof INTRO !== "undefined"){ cancelAnimationFrame(homeRaf); INTRO.play(() => { D.introSeen = 1; META.save(); show("map"); }); } else show("map"); };
   $("hChest").onclick = () => { SND.play("click"); chestModal(); };
   /* ---------- album ---------- */
   const ALBUM_ORDER = ["fourmi", "mouche", "scarabee", "moustique", "chenille", "papillon", "porteuse", "phasme", "araignee", "coccinelle", "courtiliere", "soldat", "grosScarabee", "guepe", "mante", "bousier", "frelon", "reine"];
@@ -257,11 +259,12 @@ const UI = (() => {
       <label class="tg"><span>Musique</span><input type="checkbox" id="sMus" ${D.set.music ? "checked" : ""}><i></i></label>
       <label class="tg"><span>Vibrations</span><input type="checkbox" id="sVib" ${D.set.vib ? "checked" : ""}><i></i></label>
       <label class="tg sel"><span>Langue</span><select id="sLang"><option value="fr">Français</option><option value="en" disabled>English (bientôt)</option><option value="es" disabled>Español (bientôt)</option></select></label></div>
-      <h3>Revoir</h3><div class="col"><button id="sTut">Rejouer le tutoriel au niveau 1</button><button id="sStory">Revoir les dialogues de l'histoire</button></div>
+      <h3>Revoir</h3><div class="col"><button id="sIntro">Revoir la cinématique d'introduction</button><button id="sTut">Rejouer le tutoriel au niveau 1</button><button id="sStory">Revoir les dialogues de l'histoire</button></div>
       <h3>Partie</h3><div class="col"><button class="danger" id="sReset">Recommencer la partie à zéro</button></div><p class="note">Croâ Défense · version web de test</p>`;
     $("sSnd").onchange = e => { D.set.sound = e.target.checked; SND.set("sound", D.set.sound); META.save(); };
     $("sMus").onchange = e => { D.set.music = e.target.checked; SND.set("music", D.set.music); META.save(); };
     $("sVib").onchange = e => { D.set.vib = e.target.checked; META.save(); };
+    $("sIntro").onclick = () => INTRO.play(() => show("settings"));
     $("sTut").onclick = () => { D.tut = 0; delete D.story.w0_intro; META.save(); toast("Le tutoriel reviendra au niveau 1"); };
     $("sStory").onclick = () => { D.story = {}; META.save(); toast("Les dialogues réapparaîtront"); };
     $("sReset").onclick = () => confirmBox("Tout recommencer ?", "Galets, étoiles, grenouilles et améliorations seront effacés. Impossible de revenir en arrière.", "Tout effacer", () => { META.reset(); location.reload(); });

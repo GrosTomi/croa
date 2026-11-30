@@ -253,3 +253,10 @@ header.top { position: relative; background: linear-gradient(#6CC4B0, var(--pond
 #modalBox { background: linear-gradient(#FFFDF6, #FFF4E0); }
 .homebtns button:not(.big):not(.daily) { background: linear-gradient(#FFFFFF, #F4F0FF); }
 .wh h2 { font-size: 28px; text-shadow: 0 3px 0 rgba(0,0,0,.25); }
+
+/* ---------- cinématique d'introduction ---------- */
+#intro { position: fixed; inset: 0; z-index: 80; display: none; background: #1C1530; }
+#intro.on { display: block; }
+#introCv { position: absolute; inset: 0; }
+#introSkip { position: absolute; top: calc(var(--sa-t) + 12px); right: 12px; background: rgba(255,255,255,.85); color: var(--ink); font-size: 16px; font-weight: 600; padding: 9px 16px; border-radius: 16px; z-index: 2; }
+#introCta { position: absolute; left: 50%; bottom: calc(var(--sa-b) + 34px); transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .4s; padding: 16px 44px; border-radius: 22px; z-index: 2; }

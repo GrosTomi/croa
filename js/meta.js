@@ -6,7 +6,7 @@ const META = (() => {
     hats: { none: 1 }, skins: { base: 1 }, equip: {}, stars: {}, best: {}, done: {}, lch: {},
     stats: { kills: 0, flyKills: 0, armorKills: 0, bossKills: 0, wins: 0, waves: 0, endlessWaves: 0, built: 0, upgrades: 0, starsWon: 0, dewTotal: 0, perfects: 0, bestWave: 0, maxTier: 0, playTime: 0, hardWins: 0, dailyPlays: 0, bestStreak: 0, eventsSeen: 0 },
     ach: {}, daily: null, weekly: null, profile: { name: "Léo", av: "rainette" }, set: { sound: true, music: true, vib: true, lang: "fr", speed: 1 },
-    story: {}, tut: 0, speed3: false, album: {}, hardDone: {}, chest: { last: null, streak: 0 }, dailyBest: {} });
+    story: {}, tut: 0, speed3: false, introSeen: 0, album: {}, hardDone: {}, chest: { last: null, streak: 0 }, dailyBest: {} });
   let D = blank();
   function load(){ try{ const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (s && s.v === 1){ const b = blank(); D = { ...b, ...s, stats: { ...b.stats, ...s.stats }, bonus: { ...b.bonus, ...s.bonus }, set: { ...b.set, ...s.set }, profile: { ...b.profile, ...s.profile } }; } }catch(e){} refreshPeriods(); return D; }
   let saving = true;

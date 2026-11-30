@@ -44,10 +44,18 @@ const RND = (() => {
         c.strokeStyle = hash(i, 24) < .5 ? dark(T.land, .14) : light(T.land, .18); c.lineWidth = 1.3; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (hash(i, 25) - .5) * l, y - l); c.stroke(); } }
     else for (let i = 0; i < 260; i++){ const x = R.ox - cs * .6 + hash(i, 21) * cs * 10.2, y = R.oy - cs * .6 + hash(i, 22) * cs * 13.2; c.fillStyle = hash(i, 24) < .5 ? "rgba(0,0,0,.15)" : "rgba(255,255,255,.06)"; c.beginPath(); c.ellipse(x, y, cs * .08, cs * .05, hash(i, 25) * 3, 0, TAU); c.fill(); }
     c.restore();
+    if (theme === "marais"){   // la mare : l'intérieur du terrain est de l'eau, la terre ne forme que la berge et la digue du chemin
+      const pg = c.createLinearGradient(0, R.oy, 0, R.oy + cs * 12); pg.addColorStop(0, "#7FD3C4"); pg.addColorStop(1, "#4FAE9C");
+      c.save(); c.translate(0, cs * .05); blob(-cs * .22, "rgba(20,60,50,.25)"); c.restore(); blob(-cs * .26, pg);
+      c.save(); blob(-cs * .26, "rgba(0,0,0,0)"); c.clip();
+      c.strokeStyle = "rgba(255,255,255,.18)"; c.lineWidth = 1.5; for (let i = 0; i < 70; i++){ const x = R.ox + hash(i, 31) * cs * 9, y = R.oy + hash(i, 32) * cs * 12, w = cs * (.2 + hash(i, 33) * .5); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w / 2, y - 3, x + w, y); c.stroke(); }
+      for (let i = 0; i < 18; i++){ const x = R.ox + hash(i, 34) * cs * 9, y = R.oy + hash(i, 35) * cs * 12, r = cs * (.6 + hash(i, 36)); const cg = c.createRadialGradient(x, y, 0, x, y, r); cg.addColorStop(0, "rgba(255,255,255,.07)"); cg.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = cg; c.fillRect(x - r, y - r, r * 2, r * 2); }
+      c.restore(); }
     for (let y = -1; y < 13; y++) for (let x = -1; x < 10; x++){ const cell = S.grid[y] && S.grid[y][x]; if (cell && (cell.path || cell.build || cell.block)) continue; decorAt(c, theme, X(x), Y(y), cs, x, y, cell); }
     /* 3. chemin : bord, terre texturée, cailloux, touffes */
     const stroke = (pts, w, col, dash) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = "round"; c.lineJoin = "round"; c.setLineDash(dash || []); c.beginPath(); pts.forEach((p, i) => { const px = X(p[0]), py = p[1] < 0 ? 0 : Y(p[1]); i ? c.lineTo(px, py) : c.moveTo(px, py); }); c.stroke(); c.setLineDash([]); };
     const allPaths = L.paths;
+    if (theme === "marais"){ allPaths.forEach(p => { c.save(); c.translate(0, cs * .1); stroke(p, cs * 1.22, "rgba(20,60,50,.3)"); c.restore(); }); allPaths.forEach(p => stroke(p, cs * 1.2, "#9C8A5A")); allPaths.forEach(p => stroke(p, cs * 1.1, T.land)); allPaths.forEach(p => stroke(p, cs * .98, light(T.land, .08))); }
     allPaths.forEach(p => { c.save(); c.translate(0, cs * .05); stroke(p, cs * .92, "rgba(0,0,0,.18)"); c.restore(); });
     allPaths.forEach(p => stroke(p, cs * .86, T.pathEdge));
     allPaths.forEach(p => stroke(p, cs * .72, T.path));
@@ -127,7 +135,7 @@ const RND = (() => {
   function roundRect(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function decorAt(c, theme, x, y, cs, gx, gy, cell){
     const r = hash(gx, gy, 5);
-    if (theme === "marais"){ if (r < .25) reeds(c, x + (hash(gx, gy, 6) - .5) * cs * .5, y, cs); else if (r < .42){ flower(c, x, y, cs, ["#FFFFFF", "#FFE066", "#FF9EC7"][Math.floor(hash(gx, gy, 7) * 3)]); flower(c, x + cs * .2, y + cs * .15, cs * .8, "#FFFFFF"); } else if (r < .48) pebble(c, x, y, cs); }
+    if (theme === "marais"){ const inPond = gx >= 0 && gx <= 8 && gy >= 0 && gy <= 11; if (inPond){ if (r < .16) lotusPad(c, x + (hash(gx, gy, 6) - .5) * cs * .4, y, cs * .22, hash(gx, gy, 7) * 6, "#4FA85A", r < .06); else if (r < .26) reeds(c, x, y + cs * .1, cs * .8); } else { if (r < .25) reeds(c, x + (hash(gx, gy, 6) - .5) * cs * .5, y, cs); else if (r < .42) flower(c, x, y, cs, ["#FFFFFF", "#FFE066", "#FF9EC7"][Math.floor(hash(gx, gy, 7) * 3)]); } }
     else if (theme === "foret"){ if (r < .22) fern(c, x, y, cs); else if (r < .32) flower(c, x, y, cs, "#FF6FA3"); }
     else if (theme === "rizieres"){ if (r < .3) rice(c, x, y, cs); }
     else { if (r < .12) crystalBig(c, x, y + cs * .2, cs * (.2 + hash(gx, gy, 8) * .15), hash(gx, gy, 9) < .5 ? "#7FD8FF" : "#C59BFF"); else if (r < .3) pebble(c, x, y, cs); }
@@ -142,7 +150,8 @@ const RND = (() => {
   function drawWing(c, x, y, s){ c.globalAlpha = .7; ell(c, x - s * .4, y, s * .5, s * .28, "#FFFFFF", -.4); ell(c, x + s * .4, y, s * .5, s * .28, "#FFFFFF", .4); c.globalAlpha = 1; }
   function spot(c, theme, x, y, cs, bonus, gx, gy){
     const T = THEMES[theme], r = cs * .4, gold = bonus === "dmg";
-    c.fillStyle = "rgba(0,0,0,.16)"; c.beginPath(); c.ellipse(x + 1, y + 4, r, r * .72, 0, 0, TAU); c.fill();
+    if (theme === "marais"){ c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(x, y + r * .15, r * 1.12, r * .7, 0, 0, TAU); c.stroke(); c.fillStyle = "rgba(20,60,50,.2)"; c.beginPath(); c.ellipse(x + 1, y + 3, r, r * .75, 0, 0, TAU); c.fill(); }
+    else { c.fillStyle = "rgba(0,0,0,.16)"; c.beginPath(); c.ellipse(x + 1, y + 4, r, r * .72, 0, 0, TAU); c.fill(); }
     if (theme === "marais"){   // nénuphar avec nervures
       const col = gold ? "#F2C94C" : T.pad, g = c.createRadialGradient(x - r * .3, y - r * .3, 0, x, y, r * 1.1); g.addColorStop(0, light(col, .3)); g.addColorStop(1, dark(col, .18));
       const rot = hash(gx, gy, 3) * TAU; c.fillStyle = g; c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, rot + .32, rot + TAU - .32); c.closePath(); c.fill(); c.strokeStyle = dark(col, .3); c.lineWidth = 1.4; c.stroke();

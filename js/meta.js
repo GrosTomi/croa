@@ -2,7 +2,7 @@
 "use strict";
 const SAVE_KEY = "croa-defense-v1";
 const META = (() => {
-  const blank = () => ({ v: 1, gal: 0, frogs: { rainette: 1 }, ups: { "rainette.c1": 1, "rainette.c2": 1 },   // la Rainette arrive avec ses 2 améliorations classiques bonus: { tad: 0, dew: 0, speed: 0, loot: 0 },
+  const blank = () => ({ v: 1, gal: 0, frogs: { rainette: 1, verre: 1, dendrobate: 1, volante: 1 }, ups: { "rainette.c1": 1, "rainette.c2": 1 },   // la Rainette arrive avec ses 2 améliorations classiques bonus: { tad: 0, dew: 0, speed: 0, loot: 0 },
     hats: { none: 1 }, skins: { base: 1 }, equip: {}, stars: {}, best: {}, done: {}, lch: {},
     stats: { kills: 0, flyKills: 0, armorKills: 0, bossKills: 0, wins: 0, waves: 0, endlessWaves: 0, built: 0, upgrades: 0, starsWon: 0, dewTotal: 0, perfects: 0, bestWave: 0, maxTier: 0, playTime: 0, hardWins: 0, dailyPlays: 0, bestStreak: 0, eventsSeen: 0 },
     ach: {}, daily: null, weekly: null, profile: { name: "Léo", av: "rainette" }, set: { sound: true, music: true, vib: true, lang: "fr", speed: 1 },
@@ -18,7 +18,8 @@ const META = (() => {
   const levelOpen = i => i === 0 || !!D.done[i - 1];
   const worldOpen = w => w === 0 || !!D.done[w * 10 - 1];
   const totalStars = () => Object.values(D.stars).reduce((a, b) => a + b, 0);
-  const owned = t => !!D.frogs[t];
+  const STARTERS = ["rainette", "verre", "dendrobate", "volante"];   // disponibles dès le niveau 1
+  const owned = t => !!D.frogs[t] || STARTERS.includes(t);
   const upOwned = (t, step) => !!D.ups[t + "." + step];
   function buyFrog(t){ const c = FROGS[t].gal; if (owned(t) || D.gal < c) return false; D.gal -= c; D.frogs[t] = 1; save(); return true; }
   function upCost(t, step){ return GAL_UP[step[0] === "c" ? step : step[1] === "1" ? "t1" : "t2"]; }

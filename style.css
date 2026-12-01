@@ -336,3 +336,7 @@ header.top { position: relative; background: linear-gradient(#6CC4B0, var(--pond
 .up .fprev { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); width: 56px; height: 56px; }
 .up .becomes { display: block; font-weight: 700; color: var(--ink); }
 .tree .pa .fpi { width: 44px; height: 44px; vertical-align: middle; }
+/* boutons de l'accueil (paramètres, aide) bien visibles sur le ciel */
+.hometop .gear { background: #3E9C8E; box-shadow: 0 4px 0 #2B6F66, 0 6px 12px rgba(0,0,0,.18); border: 2px solid rgba(255,255,255,.85); }
+.hometop .gear:active { transform: translateY(3px); box-shadow: 0 1px 0 #2B6F66; }
+.hometop .gear svg path { fill: #fff; } .hometop .gear.hq { color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.2); }

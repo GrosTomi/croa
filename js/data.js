@@ -9,7 +9,7 @@ const UPC = { c1: .6, c2: .9, t1: 1.3, t2: 2.2 };
 const GAL_UP = { c1: 15, c2: 30, t1: 50, t2: 90 };     // galets pour débloquer une amélioration
 const FROGS = {
   leo: { n: "Léo", role: "Le héros", d: "Toi ! Gratuit, un seul par niveau. Gagne de l'expérience en mangeant des insectes et peut sauter d'un nénuphar à l'autre.",
-    col: "#62D85C", dark: "#2E9E45", belly: "#E4FAC8", cost: 0, gal: 0, tg: "ga", atk: "tongue", size: 1.08, hero: 1,
+    col: "#86D03C", dark: "#4E8A1E", belly: "#FFF1C2", cost: 0, gal: 0, tg: "ga", atk: "tongue", size: 1.16, hero: 1,
     dmg: 9, rate: .7, range: 2.3, lv: [] },
   rainette: { n: "Rainette", role: "La polyvalente", d: "Langue rapide, petits dégâts, pas chère. Faible contre les blindés.",
     col: "#5BD46A", dark: "#2E9E45", belly: "#DDF8C0", cost: 100, gal: 0, tg: "ga", atk: "tongue",
@@ -23,16 +23,16 @@ const FROGS = {
     lv: [{ dmg: 105, d: "Dégâts +50 %" }, { dmg: 140, rate: 2.6, d: "Dégâts +, digère plus vite" }],
     A: { n: "Estomac sans fond", t: [{ rate: 1.6, d: "Digère presque deux fois plus vite" }, { rate: 1.4, multi: 2, d: "Avale 2 insectes à la fois" }] },
     B: { n: "Langue harpon", t: [{ range: 3.5, pull: 1, d: "Très longue portée, ramène l'insecte en arrière" }, { range: 4.5, pull: 2, dmg: 190, d: "Portée immense, ramène encore plus loin" }] } },
-  dendrobate: { n: "Dendrobate", role: "L'empoisonneuse", d: "Poison en zone qui fait mal dans le temps et traverse les blindages. À placer tôt sur le chemin.",
+  dendrobate: { n: "Dendrobate", role: "L'empoisonneuse", d: "Poison en zone qui fait mal dans le temps et traverse les blindages. Crache toujours au même endroit du chemin (touche-la pour le choisir).",
     col: "#2F8CFF", dark: "#1A55B8", belly: "#FFD23F", cost: 200, gal: 0, tg: "ga", atk: "spit",
-    dmg: 2, poison: 6, rate: 1.4, range: 2.4, splash: .9,
-    lv: [{ poison: 9, d: "Poison +50 %" }, { poison: 13, splash: 1.1, d: "Poison et zone +" }],
+    dmg: 2, poison: 6, rate: 1.4, range: 2.4, splash: 1.15,
+    lv: [{ poison: 9, d: "Poison +50 %" }, { poison: 13, splash: 1.4, d: "Poison et zone +" }],
     A: { n: "Flaque toxique", t: [{ puddle: 9, d: "Laisse une flaque de poison sur le chemin" }, { puddle: 18, poison: 16, d: "Flaque deux fois plus toxique" }] },
     B: { n: "Venin contagieux", t: [{ spread: 2, d: "Le poison saute sur 2 voisins quand un insecte meurt" }, { spread: 4, poison: 19, d: "Saute sur 4 voisins, poison +" }] } },
-  verre: { n: "Grenouille de verre", role: "Le soutien", d: "Presque pas de dégâts, mais sa bave ralentit les insectes.",
+  verre: { n: "Grenouille de verre", role: "Le soutien", d: "Presque pas de dégâts, mais sa bave ralentit les insectes. Crache toujours au même endroit du chemin (touche-la pour le choisir).",
     col: "#9BEFD8", dark: "#3FB59A", belly: "#F2FFFB", cost: 150, gal: 0, tg: "ga", atk: "goo",
-    dmg: 1, slow: .4, rate: 1, range: 2.2, splash: .6,
-    lv: [{ slow: .5, d: "Ralentit plus" }, { slow: .55, splash: .85, d: "Ralentit plus, zone +" }],
+    dmg: 1, slow: .4, rate: 1, range: 2.2, splash: .8,
+    lv: [{ slow: .5, d: "Ralentit plus" }, { slow: .55, splash: 1.05, d: "Ralentit plus, zone +" }],
     A: { n: "Bave glacée", t: [{ freeze: .8, every: 3, d: "Un tir sur 3 bloque les insectes" }, { freeze: 1.4, every: 2, d: "Un tir sur 2 bloque plus longtemps" }] },
     B: { n: "Bave acide", t: [{ vuln: .25, armorRed: 3, d: "Les insectes touchés prennent +25 % de dégâts, blindage −3" }, { vuln: .5, armorRed: 99, d: "+50 % de dégâts, plus aucun blindage" }] } },
   buffle: { n: "Crapaud-buffle", role: "Le cogneur", d: "Saute et écrase tout autour de lui. Fort dans les virages, ne touche pas les volants.",
@@ -291,7 +291,7 @@ const TALENT_MAX = 3;
 
 /* ---- Tenues de Léo : débloquées par des exploits ---- */
 const LEO_OUTFITS = [
-  { id: "scarf", n: "Foulard rouge", d: "La tenue de départ" },
+  { id: "scarf", n: "Bandeau de héros", d: "La tenue de départ" },
   { id: "cape", n: "Cape de héros", d: "Fais monter Léo au niveau 10 dans une partie", stat: "heroMax", goal: 10 },
   { id: "helmet", n: "Casque de scarabée", d: "Léo mange 1 000 insectes en tout", stat: "heroKills", goal: 1000 },
   { id: "goggles", n: "Lunettes de plongée", d: "Gagne 10 niveaux en mode difficile", stat: "hardWins", goal: 10 },

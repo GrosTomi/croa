@@ -94,6 +94,9 @@ const GAME = (() => {
     if (powPick){ const lx = (e.clientX - R.ox) / R.cs - .5, ly = (e.clientY - R.oy) / R.cs - .5; powPick = false;
       if (lx < -1 || ly < -1 || lx > 9 || ly > 12){ UI.toast("Vise sur la carte"); return; } if (ENG.power(S, "crapo", lx, ly)) UI.toast("👅 Langue de Grand-Crapo !"); return; }
     if (heroPick){ heroPick = false; if (ENG.moveHero(S, cl.x, cl.y)){ SND.play("place"); vib(15); } else UI.toast("Choisis un nénuphar libre"); return; }
+    if (leapPick && sel && spitter(sel)){ const lx = (e.clientX - R.ox) / R.cs - .5, ly = (e.clientY - R.oy) / R.cs - .5;
+      if (ENG.setSpot(S, sel, lx, ly)){ UI.toast("Endroit choisi"); SND.play("click"); } else UI.toast("Trop loin : choisis dans son cercle de portée");
+      leapPick = false; openMenu(sel); return; }
     if (leapPick && sel){ const st = ENG.stats(S, sel), lx = (e.clientX - R.ox) / R.cs - .5, ly = (e.clientY - R.oy) / R.cs - .5;
       if (Math.hypot(lx - sel.x, ly - sel.y) <= st.leap){ sel.leap = [lx, ly]; UI.toast("Zone de saut choisie"); } else UI.toast("Trop loin pour sauter");
       leapPick = false; openMenu(sel); return; }
@@ -102,12 +105,16 @@ const GAME = (() => {
   });
 
   /* ---------- menu d'une grenouille ---------- */
+  const spitter = f => FROGS[f.t].atk === "spit" || FROGS[f.t].atk === "goo";
   function modeChips(f, st){ const F = FROGS[f.t]; if (F.atk === "none" || (F.atk === "slam" && !st.leap)) return "";
+    if (spitter(f)) return `<div class="modes"><small>Crache sur :</small><button class="md${f.spot ? "" : " on"}" id="fmAuto">Zone auto</button><button class="md${f.spot ? " on" : ""}" id="fmSpot">Choisir l'endroit</button></div>`;
     const ks = Object.keys(MODES).filter(k => k !== "air" || (st.tg.includes("a") && st.tg.includes("g")));
     return `<div class="modes"><small>Cible :</small>${ks.map(k => `<button class="md${f.mode === k ? " on" : ""}" data-m="${k}">${MODES[k]}</button>`).join("")}</div>`; }
   function infoLine(f, st){ if (FROGS[f.t].atk === "none") return `<div class="finfo">Rapporte <b>${fmt(st.income || 0)}</b> rosée par vague${st.luck ? ` · +${Math.round(st.luck * 100)} % de rosée autour d'elle` : ""}</div>`;
     return `<div class="finfo">≈ <b>${fmt(ENG.dps(S, f))}</b> dégâts/s · <b>${fmt(f.kills)}</b> mangé${f.kills > 1 ? "s" : ""} · <b>${fmt(f.dmg)}</b> dégâts au total</div>`; }
-  function bindModes(m, f){ m.querySelectorAll(".md").forEach(b => b.onclick = () => { f.mode = b.dataset.m; META.data().modes[f.t] = f.mode; META.save(); SND.play("click"); openMenu(f); }); }
+  function bindModes(m, f){
+    if (spitter(f)){ $("fmAuto").onclick = () => { f.spot = null; SND.play("click"); openMenu(f); }; $("fmSpot").onclick = () => { leapPick = true; m.classList.remove("on"); UI.toast("Touche l'endroit du chemin où elle doit cracher"); }; return; }
+    m.querySelectorAll(".md").forEach(b => b.onclick = () => { f.mode = b.dataset.m; META.data().modes[f.t] = f.mode; META.save(); SND.play("click"); openMenu(f); }); }
   function heroMenu(f){
     const m = $("fmenu"), st = ENG.stats(S, f), need = HERO.need(f.hl), pct = f.hl >= HERO.max ? 100 : Math.round(f.xp / need * 100);
     m.innerHTML = `<div class="fmh"><img src="${RND.frogIcon("leo", 64, { outfit: META.data().outfit })}" alt=""><div><b>${heroName()}</b><small>Héros · niveau ${f.hl}${f.hl >= HERO.max ? " (max)" : ""}</small></div><button class="x" id="fmX">✕</button></div>
@@ -369,6 +376,8 @@ const GAME = (() => {
     if (heroPick){ for (let y = 0; y < 12; y++) for (let x = 0; x < 9; x++) if (ENG.canPlace(S, x, y)){ c.globalAlpha = .35 + .15 * Math.sin(time * 6); RND.circ(c, px(x), py(y), cs * .4, "#FFD84D"); c.globalAlpha = 1; } }
     if (tutCell && tutStep === 0){ c.strokeStyle = "#FFE14D"; c.lineWidth = 4; c.beginPath(); c.arc(px(tutCell.x), py(tutCell.y), cs * (.45 + .08 * Math.sin(time * 6)), 0, 7); c.stroke(); }
     if (sel){ const st = ENG.stats(S, sel); rangeCircle(px(sel.x), py(sel.y), st.range * cs, false);
+      if (spitter(sel)){ const sp = ENG.spotOf(S, sel, st); if (sp){ const col = sel.t === "dendrobate" ? "88,209,106" : "158,240,255"; c.fillStyle = `rgba(${col},.3)`; c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = 3; c.setLineDash([6, 5]);
+        c.beginPath(); c.arc(px(sp.x), py(sp.y), (st.splash || .5) * cs, 0, 7); c.fill(); c.stroke(); c.setLineDash([]); c.beginPath(); c.moveTo(px(sel.x), py(sel.y)); c.lineTo(px(sp.x), py(sp.y)); c.globalAlpha = .5; c.stroke(); c.globalAlpha = 1; } }
       if (st.leap){ c.setLineDash([6, 6]); rangeCircle(px(sel.x), py(sel.y), st.leap * cs, false, "rgba(232,195,138,.9)"); c.setLineDash([]); if (sel.leap){ c.strokeStyle = "#E8C38A"; c.lineWidth = 3; c.beginPath(); c.arc(px(sel.leap[0]), py(sel.leap[1]), 1.35 * cs, 0, 7); c.stroke(); } } }
     // grenouilles
     const frogs = S.frogs.slice().sort((a, b) => a.y - b.y);

@@ -233,6 +233,8 @@ const RND = (() => {
     c.save(); c.translate(x, y + bob); if (o.face < 0) c.scale(-1, 1);
     // ombre douce
     const sg = c.createRadialGradient(0, sz * .33, 0, 0, sz * .33, sz * .46); sg.addColorStop(0, "rgba(20,30,15,.32)"); sg.addColorStop(1, "rgba(20,30,15,0)"); c.fillStyle = sg; c.beginPath(); c.ellipse(0, sz * .33, sz * .46, sz * .14, 0, 0, TAU); c.fill();
+    if (t === "leo"){ const p = .5 + .5 * Math.sin(tm * 3), ag = c.createRadialGradient(0, sz * .3, 0, 0, sz * .3, sz * .55); ag.addColorStop(0, `rgba(255,214,80,${.45 + .2 * p})`); ag.addColorStop(.6, "rgba(255,214,80,.15)"); ag.addColorStop(1, "rgba(255,214,80,0)");
+      c.fillStyle = ag; c.beginPath(); c.ellipse(0, sz * .3, sz * .55, sz * .2, 0, 0, TAU); c.fill(); c.strokeStyle = `rgba(255,200,60,${.55 + .3 * p})`; c.lineWidth = Math.max(1.5, sz * .025); c.beginPath(); c.ellipse(0, sz * .32, sz * .44, sz * .14, 0, 0, TAU); c.stroke(); }
     const glass = t === "verre"; if (glass) c.globalAlpha = .86;
     // ailes membraneuses de la grenouille volante
     if (t === "volante") for (const k of [-1, 1]){ c.save(); c.scale(k, 1); const flap = Math.sin(tm * 6 + (o.ph || 0)) * .12;
@@ -254,6 +256,7 @@ const RND = (() => {
     if (t === "rainette"){ c.strokeStyle = dark(col, .35); c.lineWidth = sz * .025; for (const k of [-1, 1]){ c.beginPath(); c.moveTo(k * sz * .12, -sz * .2); c.quadraticCurveTo(k * sz * .3, -sz * .05, k * sz * .34, sz * .15); c.stroke(); } }
     if (t === "dendrobate"){ [[-.2, -.08, .06], [.17, -.13, .05], [.06, .02, .04], [-.27, .1, .045], [.27, .08, .05], [-.06, -.2, .035]].forEach(([a, b, r]) => { sball(c, a * sz, b * sz, r * sz, "#1E1A2E", false); c.fillStyle = "rgba(255,255,255,.35)"; c.beginPath(); c.arc(a * sz - r * sz * .3, b * sz - r * sz * .3, r * sz * .3, 0, TAU); c.fill(); }); }
     if (t === "buffle" || t === "ouaouaron"){ [[-.22, -.02], [.2, -.06], [-.06, -.14], [.12, .08], [-.28, .12], [.29, .14], [.05, -.22]].forEach(([a, b], i) => sball(c, a * sz, b * sz, sz * (.03 + (i % 3) * .008), light(col, .15), false)); }
+    if (t === "leo"){ c.fillStyle = dark(col, .28); for (const k of [-1, 1]) for (let i = 0; i < 3; i++){ c.beginPath(); c.moveTo(k * sz * (.2 + i * .06), -sz * (.02 - i * .07)); c.lineTo(k * sz * (.36 + i * .03), -sz * (.06 - i * .07)); c.lineTo(k * sz * (.34 + i * .03), sz * (.0 + i * .07)); c.closePath(); c.fill(); } }
     if (t === "pelobate"){ for (let i = 0; i < 14; i++){ c.fillStyle = "rgba(60,30,90,.35)"; c.beginPath(); c.arc((hash(i, 1) - .5) * sz * .7, (hash(i, 2) - .6) * sz * .5, sz * .018, 0, TAU); c.fill(); } }
     if (t === "tresor"){ const gl = (tm * .6) % 2 - .5; const sh = c.createLinearGradient(sz * (gl - .2), -sz * .3, sz * (gl + .1), sz * .2); sh.addColorStop(0, "rgba(255,255,255,0)"); sh.addColorStop(.5, "rgba(255,255,255,.55)"); sh.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = sh; c.fillRect(-sz, -sz, sz * 2, sz * 2); }
     c.restore();
@@ -270,12 +273,20 @@ const RND = (() => {
     if (t === "ouaouaron" || t === "buffle") for (const k of [-1, 1]) { c.fillStyle = dark(col, .12); c.beginPath(); c.arc(k * sz * .3, -sz * .1, sz * .055, 0, TAU); c.fill(); c.strokeStyle = dark(col, .3); c.lineWidth = 1; c.stroke(); }
     // yeux
     const ey = -sz * .21, ex = sz * .165, er = sz * .125;
+    if (t === "leo"){   // bandeau rouge noué derrière la tête, rubans qui flottent
+      const hy = ey + er * .15, wv = Math.sin(tm * 5);
+      for (const [a, l] of [[-.1, .2], [.08, .17]]){ c.fillStyle = "#B8293F"; c.beginPath(); c.moveTo(-sz * .33, hy - sz * .02); c.quadraticCurveTo(-sz * (.42 + l * .4), hy + sz * (a + wv * .03), -sz * (.36 + l), hy + sz * (a * 1.6 + .08 + wv * .05)); c.lineTo(-sz * (.3 + l), hy + sz * (a * 1.6 + .14 + wv * .05)); c.quadraticCurveTo(-sz * .38, hy + sz * (a + .06), -sz * .3, hy + sz * .045); c.closePath(); c.fill(); }
+      c.fillStyle = "#E8413C"; c.beginPath(); c.moveTo(-sz * .36, hy - sz * .045); c.quadraticCurveTo(0, hy - sz * .1, sz * .36, hy - sz * .045); c.lineTo(sz * .35, hy + sz * .04); c.quadraticCurveTo(0, hy - sz * .01, -sz * .35, hy + sz * .04); c.closePath(); c.fill();
+      c.strokeStyle = "rgba(43,33,64,.35)"; c.lineWidth = Math.max(1, sz * .015); c.stroke(); c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(-sz * .28, hy - sz * .06, sz * .56, sz * .014);
+      sball(c, -sz * .34, hy, sz * .05, "#D63A4E", false); }
     for (const k of [-1, 1]){ sball(c, k * ex, ey, er, col); c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(k * ex, ey - er * .05, er * .76, 0, TAU); c.fill();
       const iris = t === "rainette" && o.path === "B" ? "#FF2E4D" : IRIS[t] || "#C9A23A", ix = k * ex + er * .12 * (o.face < 0 ? 1 : 1), iy = ey + er * .05;
       const ig = c.createRadialGradient(ix, iy, 0, ix, iy, er * .52); ig.addColorStop(0, light(iris, .35)); ig.addColorStop(1, dark(iris, .15)); c.fillStyle = ig; c.beginPath(); c.arc(ix, iy, er * .52, 0, TAU); c.fill();
       c.fillStyle = "#14101F"; c.beginPath(); t === "pelobate" ? c.ellipse(ix, iy, er * .12, er * .42, 0, 0, TAU) : c.ellipse(ix, iy, er * .36, er * .26, 0, 0, TAU); c.fill();
       c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(ix + er * .2, iy - er * .2, er * .15, 0, TAU); c.fill(); c.beginPath(); c.arc(ix - er * .18, iy + er * .16, er * .07, 0, TAU); c.fill();
       c.strokeStyle = dark(col, .35); c.lineWidth = Math.max(1, sz * .02); c.beginPath(); c.arc(k * ex, ey, er * .9, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+    // Léo : sourcils décidés et bandeau rouge de héros noué sur le côté
+    if (t === "leo"){ c.strokeStyle = "#2B2140"; c.lineWidth = Math.max(1.5, sz * .045); c.lineCap = "round"; for (const k of [-1, 1]){ c.beginPath(); c.moveTo(k * (ex + er * .9), ey - er * 1.08); c.lineTo(k * (ex - er * .5), ey - er * .78); c.stroke(); } }
     // narines, bouche, joues
     c.fillStyle = dark(col, .45); c.beginPath(); c.arc(-sz * .045, -sz * .085, sz * .012, 0, TAU); c.arc(sz * .045, -sz * .085, sz * .012, 0, TAU); c.fill();
     if (at > .05){ sell(c, 0, sz * .01, sz * .13, sz * .07, "#A82848", 0, false); c.fillStyle = "#FF8FAA"; c.beginPath(); c.ellipse(0, sz * .035, sz * .07, sz * .03, 0, 0, TAU); c.fill(); }
@@ -285,7 +296,8 @@ const RND = (() => {
     c.fillStyle = "rgba(255,255,255,.28)"; c.beginPath(); c.ellipse(-sz * .17, -sz * .07, sz * .07, sz * .035, -.5, 0, TAU); c.fill();
     if (t === "tresor"){ const tw = Math.sin(tm * 4 + (o.ph || 0)); if (tw > .3){ c.fillStyle = `rgba(255,255,255,${tw})`; star4(c, sz * .28, -sz * .2, sz * .06 * tw); star4(c, -sz * .3, sz * .05, sz * .04 * tw); } }
     if (t === "leo") leoOutfit(c, o.outfit || "scarf", sz, tm);
-    if (t === "leo" && o.outfit !== "cape" && o.outfit !== "lantern" || false){ c.fillStyle = "#E8413C"; c.beginPath(); c.moveTo(-sz * .22, sz * .1); c.quadraticCurveTo(0, sz * .2, sz * .22, sz * .1); c.lineTo(sz * .2, sz * .16); c.quadraticCurveTo(0, sz * .26, -sz * .2, sz * .16); c.closePath(); c.fill();
+    if (t === "leo"){ star5(c, 0, sz * .17, sz * .07, "#FFD23F", "#C99A12"); }
+    if (false){ c.fillStyle = "#E8413C"; c.beginPath(); c.moveTo(-sz * .22, sz * .1); c.quadraticCurveTo(0, sz * .2, sz * .22, sz * .1); c.lineTo(sz * .2, sz * .16); c.quadraticCurveTo(0, sz * .26, -sz * .2, sz * .16); c.closePath(); c.fill();
       c.beginPath(); c.moveTo(sz * .14, sz * .17); c.lineTo(sz * (.3 + Math.sin(tm * 6) * .03), sz * .3); c.lineTo(sz * .22, sz * .32); c.closePath(); c.fill(); c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(-sz * .15, sz * .14, sz * .3, sz * .015); }
     if (o.hat && o.hat !== "none") hat(c, o.hat, 0, -sz * .32, sz);
     c.restore();
@@ -296,7 +308,7 @@ const RND = (() => {
   /* tenues de Léo (dessinées par-dessus le corps) */
   function leoOutfit(c, k, sz, tm){
     if (k === "cape"){ c.fillStyle = "#C42F52"; for (const s of [-1, 1]){ c.beginPath(); c.moveTo(s * sz * .2, sz * .08); c.quadraticCurveTo(s * sz * (.48 + Math.sin(tm * 3) * .03), sz * .2, s * sz * .42, sz * .4); c.lineTo(s * sz * .26, sz * .3); c.closePath(); c.fill(); }
-      c.fillStyle = "#E8413C"; c.beginPath(); c.moveTo(-sz * .22, sz * .1); c.quadraticCurveTo(0, sz * .2, sz * .22, sz * .1); c.lineTo(sz * .2, sz * .16); c.quadraticCurveTo(0, sz * .25, -sz * .2, sz * .16); c.closePath(); c.fill(); circ(c, 0, sz * .17, sz * .035, "#FFD23F"); }
+    }
     if (k === "helmet"){ c.fillStyle = "#7A4A2A"; c.beginPath(); c.arc(0, -sz * .24, sz * .2, Math.PI * 1.05, Math.PI * 1.95); c.closePath(); c.fill(); c.fillStyle = "rgba(255,255,255,.25)"; c.beginPath(); c.ellipse(-sz * .07, -sz * .33, sz * .06, sz * .025, -.4, 0, TAU); c.fill();
       c.fillStyle = "#3B2A1A"; c.beginPath(); c.moveTo(-sz * .03, -sz * .4); c.quadraticCurveTo(0, -sz * .58, sz * .07, -sz * .55); c.lineTo(sz * .03, -sz * .4); c.closePath(); c.fill(); }
     if (k === "lily"){ c.fillStyle = "#4FA85A"; c.beginPath(); c.ellipse(0, -sz * .34, sz * .2, sz * .06, 0, 0, TAU); c.fill(); c.fillStyle = "#3E8A48"; c.fillRect(-sz * .01, -sz * .4, sz * .02, sz * .06);
@@ -305,9 +317,9 @@ const RND = (() => {
       for (const s of [-1, 1]){ c.fillStyle = "rgba(111,211,255,.45)"; c.strokeStyle = "#2B6F9E"; c.lineWidth = sz * .025; c.beginPath(); c.arc(s * sz * .15, -sz * .2, sz * .1, 0, TAU); c.fill(); c.stroke(); c.fillStyle = "rgba(255,255,255,.7)"; c.beginPath(); c.arc(s * sz * .15 - sz * .03, -sz * .23, sz * .025, 0, TAU); c.fill(); } }
     if (k === "laurel"){ for (const s of [-1, 1]) for (let i = 0; i < 5; i++){ const a = Math.PI * (s < 0 ? 1.1 + i * .12 : 1.9 - i * .12); c.fillStyle = i % 2 ? "#5FAE3A" : "#7BC94A"; c.beginPath(); c.ellipse(Math.cos(a) * sz * .24, -sz * .16 + Math.sin(a) * sz * .2, sz * .05, sz * .022, a + Math.PI / 2, 0, TAU); c.fill(); } circ(c, 0, -sz * .4, sz * .03, "#FFD23F"); }
     if (k === "lantern"){ const gx = sz * .36, gy = sz * .12, gl = .6 + .4 * Math.sin(tm * 4); const g = c.createRadialGradient(gx, gy, 0, gx, gy, sz * .3); g.addColorStop(0, `rgba(255,245,140,${.6 * gl})`); g.addColorStop(1, "rgba(255,245,140,0)"); c.fillStyle = g; c.fillRect(gx - sz * .3, gy - sz * .3, sz * .6, sz * .6);
-      c.strokeStyle = "#5A4A2E"; c.lineWidth = sz * .015; c.beginPath(); c.moveTo(sz * .26, sz * .02); c.lineTo(gx, gy - sz * .06); c.stroke(); c.fillStyle = "#C99A12"; c.fillRect(gx - sz * .045, gy - sz * .07, sz * .09, sz * .02); c.fillStyle = `rgba(255,236,120,${.8 + .2 * gl})`; c.beginPath(); c.ellipse(gx, gy, sz * .045, sz * .06, 0, 0, TAU); c.fill(); c.fillStyle = "#C99A12"; c.fillRect(gx - sz * .045, gy + sz * .05, sz * .09, sz * .02);
-      c.fillStyle = "#E8413C"; c.beginPath(); c.moveTo(-sz * .22, sz * .1); c.quadraticCurveTo(0, sz * .2, sz * .22, sz * .1); c.lineTo(sz * .2, sz * .16); c.quadraticCurveTo(0, sz * .25, -sz * .2, sz * .16); c.closePath(); c.fill(); }
+      c.strokeStyle = "#5A4A2E"; c.lineWidth = sz * .015; c.beginPath(); c.moveTo(sz * .26, sz * .02); c.lineTo(gx, gy - sz * .06); c.stroke(); c.fillStyle = "#C99A12"; c.fillRect(gx - sz * .045, gy - sz * .07, sz * .09, sz * .02); c.fillStyle = `rgba(255,236,120,${.8 + .2 * gl})`; c.beginPath(); c.ellipse(gx, gy, sz * .045, sz * .06, 0, 0, TAU); c.fill(); c.fillStyle = "#C99A12"; c.fillRect(gx - sz * .045, gy + sz * .05, sz * .09, sz * .02); }
   }
+  function star5(c, x, y, r, col, line){ c.beginPath(); for (let i = 0; i < 10; i++){ const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fillStyle = col; c.fill(); if (line){ c.strokeStyle = line; c.lineWidth = Math.max(1, r * .18); c.stroke(); } }
   function star4(c, x, y, r){ c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.fill(); }
   function hat(c, h, x, y, s){
     if (h === "straw"){ ell(c, x, y + s * .05, s * .3, s * .07, "#E8C36A"); ell(c, x, y - s * .02, s * .16, s * .1, "#F2D38A"); c.fillStyle = "#D9534F"; c.fillRect(x - s * .16, y + s * .01, s * .32, s * .03); }
@@ -395,7 +407,7 @@ const RND = (() => {
   function portrait(c, who, s){
     c.save(); c.clearRect(0, 0, s, s);
     if (who === "leo" || who === "crapo"){
-      frog(c, who === "leo" ? "rainette" : "ouaouaron", s / 2, s * .62, s * .95, { hat: who === "crapo" ? "none" : "none" });
+      frog(c, who === "leo" ? "leo" : "ouaouaron", s / 2, s * .62, s * (who === "leo" ? .8 : .95), { hat: "none" });
       if (who === "crapo"){ // sourcils blancs, canne, lunettes
         c.strokeStyle = "#fff"; c.lineWidth = s * .03; c.beginPath(); c.moveTo(s * .3, s * .33); c.lineTo(s * .42, s * .36); c.moveTo(s * .7, s * .33); c.lineTo(s * .58, s * .36); c.stroke();
         c.strokeStyle = "#5A3A1E"; c.lineWidth = s * .03; c.beginPath(); c.arc(s * .34, s * .43, s * .07, 0, TAU); c.moveTo(s * .73, s * .43); c.arc(s * .66, s * .43, s * .07, 0, TAU); c.moveTo(s * .41, s * .43); c.lineTo(s * .59, s * .43); c.stroke();

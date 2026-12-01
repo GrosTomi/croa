@@ -279,6 +279,21 @@ const ENG = (() => {
     return list;
   }
 
+  /* ---- zone de crachat : choisie par le joueur, sinon le point du chemin le plus rentable devant la grenouille ---- */
+  function spotOf(S, f, st){
+    if (f.spot && Math.hypot(f.spot[0] - f.x, f.spot[1] - f.y) <= st.range + .05) return { x: f.spot[0], y: f.spot[1] };
+    const key = st.range.toFixed(2) + "|" + S.closed.size + "|" + (st.splash || .5);
+    if (f.autoKey === key) return f.autoSpot;
+    const pts = []; S.paths.forEach((p, i) => { if (S.closed.has(i)) return; for (let d = 0; d <= p.len; d += .25){ const q = posAt(p, d); if (q.y >= 0) pts.push(q); } });
+    const r = st.splash || .5; let best = null;
+    for (const q of pts){ const dist = Math.hypot(q.x - f.x, q.y - f.y); if (dist > st.range * .9) continue;
+      const cov = pts.reduce((a, o) => a + (Math.hypot(o.x - q.x, o.y - q.y) <= r ? 1 : 0), 0), sc = cov - dist * .6; if (!best || sc > best.sc) best = { x: q.x, y: q.y, sc }; }
+    f.autoKey = key; f.autoSpot = best ? { x: best.x, y: best.y } : null; return f.autoSpot;
+  }
+  function setSpot(S, f, x, y){ const st = stats(S, f); if (Math.hypot(x - f.x, y - f.y) > st.range) return false;
+    let best = null; S.paths.forEach((p, i) => { if (S.closed.has(i)) return; for (let d = 0; d <= p.len; d += .1){ const q = posAt(p, d), dd = Math.hypot(q.x - x, q.y - y); if (!best || dd < best.dd) best = { x: q.x, y: q.y, dd }; } });
+    f.spot = best && best.dd < .7 && Math.hypot(best.x - f.x, best.y - f.y) <= st.range ? [best.x, best.y] : [x, y]; return true; }
+
   /* ---- attaques ---- */
   function act(S, f, dt){
     const st = stats(S, f); f.anim = Math.max(0, f.anim - dt);
@@ -297,10 +312,11 @@ const ENG = (() => {
         f.face = T.x >= f.x ? 1 : -1; S.ev.push({ k: "tongue", f, x: T.x, y: T.y, big: st.atk === "swallow" }); });
       return;
     }
-    if (st.atk === "spit" || st.atk === "goo"){
-      const T = sortMode(targets(S, f, st), f.mode, f)[0]; if (!T) return;
-      fire(); f.face = T.x >= f.x ? 1 : -1; f.shots++;
-      S.shots.push({ k: st.atk, x: f.x, y: f.y, e: T, tx: T.x, ty: T.y, st, f, shot: f.shots, sp: st.atk === "spit" ? 6 : 8 });
+    if (st.atk === "spit" || st.atk === "goo"){   // crache toujours au même endroit du chemin, devant elle
+      const sp = spotOf(S, f, st); if (!sp) return;
+      const R = (st.splash || .5) + .35; if (!S.bugs.some(e => canHit(st.tg, e) && visible(e) && Math.hypot(e.x - sp.x, e.y - sp.y) <= R && !(e.d < .2 && e.y < 0))) return;
+      fire(); f.face = sp.x >= f.x ? 1 : -1; f.shots++;
+      S.shots.push({ k: st.atk, x: f.x, y: f.y, e: null, tx: sp.x, ty: sp.y, st, f, shot: f.shots, sp: st.atk === "spit" ? 10 : 11 });
       return;
     }
     if (st.atk === "slam"){
@@ -391,7 +407,7 @@ const ENG = (() => {
     }
     for (const f of S.frogs) act(S, f, dt);
     for (let i = S.shots.length - 1; i >= 0; i--){ const s = S.shots[i];
-      if (!s.e.dead){ s.tx = s.e.x; s.ty = s.e.y; }
+      if (s.e && !s.e.dead){ s.tx = s.e.x; s.ty = s.e.y; }
       const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy), v = s.sp * dt;
       if (d <= v){ impact(S, s); S.shots.splice(i, 1); } else { s.x += dx / d * v; s.y += dy / d * v; } }
     for (let i = S.puddles.length - 1; i >= 0; i--) if ((S.puddles[i].t -= dt) <= 0) S.puddles.splice(i, 1);
@@ -415,6 +431,6 @@ const ENG = (() => {
   function startEndless(S){ S.endless = true; S.state = "play"; S.best = S.cleared; }
   function starsOf(S){ const r = S.tad / S.maxTad, st = S.tad <= 0 ? 0 : r >= 1 ? 3 : r >= .5 ? 2 : 1; return S.opt.relaxed ? Math.min(2, st) : st; }
 
-  return { COLS, ROWS, create, stats, kill, step, place, unplace, moveHero, power, powCd, dps, costOf, sellRate, canPlace, nextUp, upgrade, sell, launch, canLaunch, earlyBonus, posAt, buildWave, starsOf, startEndless, pathCells, mkPath, seeded };
+  return { COLS, ROWS, create, stats, kill, step, place, unplace, spotOf, setSpot, moveHero, power, powCd, dps, costOf, sellRate, canPlace, nextUp, upgrade, sell, launch, canLaunch, earlyBonus, posAt, buildWave, starsOf, startEndless, pathCells, mkPath, seeded };
 })();
 if (typeof module !== "undefined") module.exports = ENG;

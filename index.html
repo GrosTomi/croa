@@ -18,13 +18,17 @@
 <!-- ===== Accueil ===== -->
 <section id="home" class="screen">
   <canvas id="homeCv"></canvas>
-  <div class="hometop"><button class="gear" data-go="settings" aria-label="Paramètres"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.6 4.8l1.8 1.4-2 3.4-2.1-.8a7.6 7.6 0 0 1-2 1.2l-.3 2.3h-4l-.3-2.3a7.6 7.6 0 0 1-2-1.2l-2.1.8-2-3.4 1.8-1.4a7.7 7.7 0 0 1 0-2.6L1.6 9.3l2-3.4 2.1.8a7.6 7.6 0 0 1 2-1.2L8 3.2h4l.3 2.3a7.6 7.6 0 0 1 2 1.2l2.1-.8 2 3.4-1.8 1.4a7.7 7.7 0 0 1 0 2.6z" fill="#fff"/></svg></button><span class="pill"></span></div>
+  <div class="hometop"><span class="tl"><button class="gear" data-go="settings" aria-label="Paramètres"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.6 4.8l1.8 1.4-2 3.4-2.1-.8a7.6 7.6 0 0 1-2 1.2l-.3 2.3h-4l-.3-2.3a7.6 7.6 0 0 1-2-1.2l-2.1.8-2-3.4 1.8-1.4a7.7 7.7 0 0 1 0-2.6L1.6 9.3l2-3.4 2.1.8a7.6 7.6 0 0 1 2-1.2L8 3.2h4l.3 2.3a7.6 7.6 0 0 1 2 1.2l2.1-.8 2 3.4-1.8 1.4a7.7 7.7 0 0 1 0 2.6z" fill="#fff"/></svg></button><button class="gear hq" id="hHelp" aria-label="Comment jouer">?</button></span><span class="pill"></span></div>
   <div class="title"><h1>Croâ<br><span>Défense</span></h1><p>Protège les têtards du marais !</p></div>
   <div class="homebtns">
     <button class="big play" id="hPlay">Jouer</button>
     <div class="row3">
       <button class="daily" id="hDaily">Niveau du jour</button>
       <button data-go="album">Album</button>
+    </div>
+    <div class="row3">
+      <button class="season" id="hSeason">Saison 🏆</button>
+      <button class="event" id="hEvent">Lucioles ✨<span class="eBadge badge">!</span></button>
     </div>
     <div class="row3">
       <button data-go="shop">Boutique</button>

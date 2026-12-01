@@ -288,3 +288,18 @@ const TALENTS = [
   { id: "sell", n: "Bon commerce", d: "Revente +5 % (70 % → 85 %)", ic: "🪙" }
 ];
 const TALENT_MAX = 3;
+
+/* ---- Tenues de Léo : débloquées par des exploits ---- */
+const LEO_OUTFITS = [
+  { id: "scarf", n: "Foulard rouge", d: "La tenue de départ" },
+  { id: "cape", n: "Cape de héros", d: "Fais monter Léo au niveau 10 dans une partie", stat: "heroMax", goal: 10 },
+  { id: "helmet", n: "Casque de scarabée", d: "Léo mange 1 000 insectes en tout", stat: "heroKills", goal: 1000 },
+  { id: "goggles", n: "Lunettes de plongée", d: "Gagne 10 niveaux en mode difficile", stat: "hardWins", goal: 10 },
+  { id: "lily", n: "Couronne de nénuphar", d: "Gagne un Défi du marais à 10 🔥 ou plus", stat: "maxHeat", goal: 10 },
+  { id: "laurel", n: "Lauriers de saison", d: "Finis dans le top 10 d'une saison (classement de la semaine)", stat: "seasonTop", goal: 1 },
+  { id: "lantern", n: "Lanterne des lucioles", d: "Atteins la vague 20 pendant un week-end « Nuit des lucioles »", stat: "eventTop", goal: 1 }
+];
+
+/* ---- Saison (classement de la semaine) et événement du week-end ---- */
+const SEASON_RULE = { k: "season", n: "Saison de la semaine", d: "Le même niveau pour tout le monde pendant 7 jours : tiens le plus de vagues possible." };
+const EVENT_RULE = { k: "lucioles", n: "Nuit des lucioles", d: "Il fait nuit, les lucioles sont partout : portée réduite mais insectes plus généreux en rosée." };

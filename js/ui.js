@@ -10,7 +10,7 @@ const ICON = {
 };
 const UI = (() => {
   const $ = id => document.getElementById(id);
-  let D = null, busyN = 0, mapWorld = 0, shopTab = "frogs", questTab = "daily", lvlAd = false, lvlHard = false;
+  let D = null, busyN = 0, mapWorld = 0, shopTab = "frogs", questTab = "daily", lvlAd = false, lvlHard = false, lvlRelax = false;
   const fmt = n => Math.floor(n).toLocaleString("fr-FR");
   const nameOf = s => s.replace(/\{nom\}/g, D.profile.name || "Léo");
 
@@ -31,7 +31,8 @@ const UI = (() => {
   function confirmBox(title, text, ok, cb){ modal(`<h2>${title}</h2><p class="sub">${text}</p><div class="col"><button class="big danger" id="cOk">${ok}</button><button id="cNo">Annuler</button></div>`); $("cOk").onclick = () => { closeModal(); cb(); }; $("cNo").onclick = closeModal; }
   function fakeAd(cb){ modal(`<h2>Publicité (test)</h2><p class="sub">Dans l'application, une vraie pub s'afficherait ici.</p><div class="adbox"><div class="adbar"><i></i></div></div><p class="sub" id="adT">3</p>`);
     let n = 3; const it = setInterval(() => { n--; if ($("adT")) $("adT").textContent = n; if (n <= 0){ clearInterval(it); closeModal(); cb(); } }, 1000); }
-  function refreshTop(){ document.querySelectorAll(".galN").forEach(el => el.textContent = fmt(D.gal)); const p = META.pendingRewards(); document.querySelectorAll(".qBadge").forEach(el => { el.textContent = p; el.style.display = p ? "" : "none"; }); const ch = META.chestState().avail; document.querySelectorAll(".cBadge").forEach(el => el.style.display = ch ? "" : "none"); }
+  function refreshTop(){ document.querySelectorAll(".galN").forEach(el => el.textContent = fmt(D.gal)); const p = META.pendingRewards(); document.querySelectorAll(".qBadge").forEach(el => { el.textContent = p; el.style.display = p ? "" : "none"; }); const ch = META.chestState().avail; document.querySelectorAll(".cBadge").forEach(el => el.style.display = ch ? "" : "none");
+    const ev = META.eventInfo(); document.querySelectorAll(".eBadge").forEach(el => el.style.display = ev.active && !ev.played ? "" : "none"); const he = $("hEvent"); if (he) he.classList.toggle("off", !ev.active); }
 
   /* ---------- navigation ---------- */
   function show(id){
@@ -113,10 +114,11 @@ const UI = (() => {
   function levelCard(i){
     const L = LEVELS[i], s = D.stars[i] || 0, types = [...new Set(L.pool.map(p => p.t).concat(L.minis, L.boss ? [L.boss] : []))];
     const tags = []; if (types.some(t => BUGS[t].fly || BUGS[t].morph)) tags.push("volants"); if (types.some(t => BUGS[t].armor)) tags.push("blindés"); if (types.some(t => BUGS[t].camo)) tags.push("camouflés"); if (L.tun.length || types.some(t => BUGS[t].dig)) tags.push("souterrains");
-    lvlAd = false; if (!D.done[i]) lvlHard = false;
+    lvlAd = false; if (!D.done[i]) lvlHard = false; const canRelax = (D.loss[i] || 0) >= 2; if (!canRelax) lvlRelax = false; if (lvlHard) lvlRelax = false;
     modal(`<div class="lch"><small>${WORLDS[L.w].n} · niveau ${L.k + 1}${L.boss ? " · chef" : ""}</small><h2>${L.n}</h2><div class="stars sm">${[1, 2, 3].map(k => `<span class="st${k <= s ? " on" : ""}">★</span>`).join("")}</div></div>
       <p class="sub">${L.d}</p>
-      <div class="diff"><button id="dN" class="${lvlHard ? "" : "on"}">Normal</button><button id="dH" class="hard${lvlHard ? " on" : ""}${D.done[i] ? "" : " off"}">Difficile${D.hardDone[i] ? " 👑" : ""}</button><button id="dC" class="chal${D.done[i] ? "" : " off"}">Défi 🔥${D.heat[i] ? " " + D.heat[i] : ""}</button></div>
+      ${canRelax ? `<div class="diff"><button id="dR" class="relax${lvlRelax ? " on" : ""}">😌 Mode détendu : insectes −20 % de vie, 2 étoiles max</button></div>` : ""}
+      <div class="diff"><button id="dN" class="${lvlHard || lvlRelax ? "" : "on"}">Normal</button><button id="dH" class="hard${lvlHard ? " on" : ""}${D.done[i] ? "" : " off"}">Difficile${D.hardDone[i] ? " 👑" : ""}</button><button id="dC" class="chal${D.done[i] ? "" : " off"}">Défi 🔥${D.heat[i] ? " " + D.heat[i] : ""}</button></div>
       <div class="info"><span>${L.waves} vagues</span>${D.best[i] ? `<span>Record sans fin : vague ${D.best[i]}</span>` : ""}${lvlHard ? `<span>Insectes +60 % de vie</span>` : ""}</div>
       <div class="bugs">${types.map(t => `<div class="bg${BUGS[t].boss ? " boss" : BUGS[t].mini ? " mini" : ""}" title="${BUGS[t].n}"><img src="${RND.bugIcon(t, 72)}" alt=""><small>${BUGS[t].n}</small></div>`).join("")}</div>
       ${tags.length ? `<p class="warn">À prévoir : ${tags.join(", ")}</p>` : ""}
@@ -126,8 +128,9 @@ const UI = (() => {
       <button class="ad" id="lAd">▶ Pub (test) : +100 ${ICON.dew} au départ</button>
       <div class="col"><button class="big" id="lPlay">Jouer</button><button id="lClose">Retour</button></div>`);
     $("lAd").onclick = () => fakeAd(() => { lvlAd = true; levelCard2(i); });
-    $("dN").onclick = () => { lvlHard = false; levelCard(i); };
-    $("dC").onclick = () => { if (!D.done[i]){ toast("Gagne d'abord le niveau en normal"); return; } chalPicker(i); }; $("dH").onclick = () => { if (!D.done[i]){ toast("Gagne d'abord le niveau en normal"); return; } lvlHard = true; levelCard(i); };
+    $("dN").onclick = () => { lvlHard = false; lvlRelax = false; levelCard(i); };
+    if ($("dR")) $("dR").onclick = () => { lvlRelax = !lvlRelax; lvlHard = false; levelCard(i); };
+    $("dC").onclick = () => { if (!D.done[i]){ toast("Gagne d'abord le niveau en normal"); return; } chalPicker(i); }; $("dH").onclick = () => { if (!D.done[i]){ toast("Gagne d'abord le niveau en normal"); return; } lvlHard = true; lvlRelax = false; levelCard(i); };
     $("lLb").onclick = () => lbModal("L" + (i + 1), `${L.n} · sans fin`, "vague", () => levelCard(i));
     $("lPlay").onclick = () => play(i); $("lClose").onclick = closeModal;
   }
@@ -145,7 +148,7 @@ const UI = (() => {
     $("cBack").onclick = () => levelCard(i);
     $("cPlay").onclick = () => { if (!heat) return; closeModal(); document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); GAME.start(i, { chal: sel.slice() }); };
   }
-  function play(i){ closeModal(); const ad = lvlAd, hard = lvlHard && !!D.done[i]; lvlAd = false; document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); GAME.start(i, { adDew: ad, hard }); }
+  function play(i){ closeModal(); const ad = lvlAd, hard = lvlHard && !!D.done[i], relaxed = !hard && lvlRelax && (D.loss[i] || 0) >= 2; lvlAd = false; document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); GAME.start(i, { adDew: ad, hard, relaxed }); }
 
   /* ---------- classement en ligne ---------- */
   async function lbModal(board, title, unit, back){
@@ -163,7 +166,7 @@ const UI = (() => {
   }
   /* fantôme : le placement des grenouilles d'un joueur du classement */
   function ghostImg(board, build){
-    let L, opts = {}; if (board[0] === "D"){ const info = META.dailyInfo(); if ("D" + info.key !== board) return null; const dl = META.dailyLevel(info); L = dl.L; opts = dl.opts; } else L = LEVELS[+board.slice(1) - 1];
+    let L, opts = {}; if ("DSE".includes(board[0])){ const info = board[0] === "D" ? META.dailyInfo() : board[0] === "S" ? META.seasonInfo() : META.eventInfo(); if ((info.board || "D" + info.key) !== board) return null; const dl = META.dailyLevel(info); L = dl.L; opts = dl.opts; } else L = LEVELS[+board.slice(1) - 1];
     if (!L) return null; const S = ENG.create(L, opts), W = 360, H = 480, cs = Math.min(W / 9.5, H / 12.6), R = { W, H, dpr: 2, cs, ox: (W - cs * 9) / 2, oy: (H - cs * 12) / 2 };
     const bg = RND.background(S, L, WORLDS[L.w].theme, R), cv = document.createElement("canvas"); cv.width = W * 2; cv.height = H * 2; const c = cv.getContext("2d"); c.drawImage(bg, 0, 0); c.scale(2, 2);
     const fr = (build || []).filter(b => Array.isArray(b) && FROGS[b[0]] && b[1] >= 0 && b[1] < 9 && b[2] >= 0 && b[2] < 12).sort((a, b) => a[2] - b[2]);
@@ -202,6 +205,60 @@ const UI = (() => {
     $("dyClose").onclick = closeModal;
   }
   $("hDaily").onclick = () => { SND.play("click"); dailyCard(); };
+  /* ---------- saison de la semaine ---------- */
+  function seasonCard(){
+    if (!D.done[0]){ toast("Termine d'abord le premier niveau"); return; }
+    const info = META.seasonInfo(), B = LEVELS[info.base], end = new Date(); end.setDate(end.getDate() + (7 - ((end.getDay() + 6) % 7))); end.setHours(0, 0, 0, 0); const days = Math.max(1, Math.ceil((end - new Date()) / 864e5));
+    modal(`<div class="lch"><small>Fin dans ${days} jour${days > 1 ? "s" : ""}</small><h2>Saison de la semaine 🏆</h2></div>
+      <p class="sub">Tout le monde joue <b>${B.n}</b> (${WORLDS[B.w].n}) cette semaine. Les vagues ne s'arrêtent jamais : ton score est la dernière vague tenue.</p>
+      <div class="chal"><b>Récompense</b><span>Les 10 premiers à la fin de la semaine gagnent les <b>Lauriers de saison</b>, une tenue exclusive pour Léo.</span></div>
+      <div class="info"><span>${info.played ? `Ton record : vague ${info.best}` : "Pas encore joué cette semaine · +15 " + ICON.pebble}</span></div>
+      <button class="lbbtn" id="seLb">🏆 Classement de la saison</button>
+      <div class="col"><button class="big" id="sePlay">Jouer</button><button id="seClose">Retour</button></div>`);
+    $("seLb").onclick = () => lbModal(info.board, "Saison de la semaine", "vague", seasonCard);
+    $("sePlay").onclick = () => { closeModal(); document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); GAME.start(info.base, { daily: info }); };
+    $("seClose").onclick = closeModal;
+  }
+  /* ---------- événement du week-end ---------- */
+  function eventCard(){
+    const info = META.eventInfo(), B = LEVELS[info.base];
+    if (!info.active){ modal(`<h2>Nuit des lucioles ✨</h2><p class="sub">Un événement spécial a lieu chaque week-end, du vendredi au dimanche.</p><div class="chal"><b>Prochaine nuit</b><span>Dans ${info.inDays} jour${info.inDays > 1 ? "s" : ""} (vendredi).</span></div>
+      <p class="sub">Atteins la vague 20 pendant l'événement pour gagner la <b>Lanterne des lucioles</b> pour Léo et 50 galets.</p><div class="col"><button id="evClose">Retour</button></div>`); $("evClose").onclick = closeModal; return; }
+    if (!D.done[0]){ toast("Termine d'abord le premier niveau"); return; }
+    modal(`<div class="lch"><small>Ce week-end seulement</small><h2>Nuit des lucioles ✨</h2></div>
+      <p class="sub">${EVENT_RULE.d} Terrain : <b>${B.n}</b>.</p>
+      <div class="chal"><b>Objectif</b><span>Atteins la vague 20 : Lanterne des lucioles pour Léo et +50 ${ICON.pebble}${D.stats.eventTop ? " (déjà gagnée ✓)" : ""}</span></div>
+      <div class="info"><span>${info.played ? `Ton record ce week-end : vague ${info.best}` : "Pas encore joué · +15 " + ICON.pebble}</span></div>
+      <button class="lbbtn" id="evLb">🏆 Classement de l'événement</button>
+      <div class="col"><button class="big" id="evPlay">Jouer</button><button id="evClose">Retour</button></div>`);
+    $("evLb").onclick = () => lbModal(info.board, "Nuit des lucioles", "vague", eventCard);
+    $("evPlay").onclick = () => { closeModal(); document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); GAME.start(info.base, { daily: info }); };
+    $("evClose").onclick = closeModal;
+  }
+  $("hSeason").onclick = () => { SND.play("click"); seasonCard(); };
+  $("hEvent").onclick = () => { SND.play("click"); eventCard(); };
+  $("hHelp").onclick = () => { SND.play("click"); help(closeModal); };
+  /* ---------- comment jouer ---------- */
+  function help(back){
+    const fi = t => `<img src="${RND.frogIcon(t, 60, t === "leo" ? { outfit: D.outfit } : META.look(t))}" alt="">`, bi = t => `<img src="${RND.bugIcon(t, 44)}" alt="">`;
+    const sec = (title, body, ic = "") => `<section><h3>${ic}${title}</h3>${body}</section>`;
+    modal(`<h2>Comment jouer</h2><div class="help">
+      ${sec("Le but", `<p>Les insectes suivent le chemin jusqu'au nid. Chaque insecte qui arrive mange des <b>têtards</b>. Garde-en le plus possible : tous = 3 étoiles, la moitié = 2 étoiles.</p>`, ICON.tad)}
+      ${sec("Poser des grenouilles", `<p>Glisse une grenouille depuis le bas de l'écran jusqu'à une case qui s'allume. Elle coûte de la <b>rosée</b>, que tu gagnes en mangeant des insectes. Tu as 3 secondes pour <b>annuler</b> une pose.</p>`, fi("rainette"))}
+      ${sec("Les vagues", `<p>Appuie sur « Lancer la vague » quand tu es prêt. La lancer avant la fin de la précédente rapporte de la rosée en bonus. L'aperçu au-dessus montre les prochains insectes.</p>`, ICON.wave)}
+      ${sec("Améliorer", `<p>Touche une grenouille : 2 améliorations classiques, puis tu choisis <b>une voie</b> (A ou B) avec 2 niveaux. Les améliorations se débloquent d'abord dans la boutique avec des <b>galets</b>.</p>`, fi("dendrobate"))}
+      ${sec("Ciblage", `<p>Dans le menu d'une grenouille : <b>Premier</b> (le plus avancé), <b>Dernier</b>, <b>Plus fort</b>, <b>Plus proche</b> ou <b>Volants d'abord</b>. Ton choix est retenu pour ce type de grenouille.</p>`)}
+      ${sec("Synergies", `<p>Deux grenouilles côte à côte (même en diagonale) s'entraident :</p><div class="ics">${Object.entries(SYN).map(([t, x]) => `<span>${fi(t)}${x.d.split(" : ")[1]}</span>`).join("")}</div>`)}
+      ${sec(`Léo, le héros`, `<p>Dès le niveau 2. Gratuit, un seul par niveau. Il gagne de l'expérience en mangeant des insectes et monte jusqu'au niveau 10. Touche-le puis « Sauter ailleurs » pour le déplacer.</p>`, fi("leo"))}
+      ${sec("Pouvoirs", `<p>Dès le niveau 3, en bas à droite, ils se rechargent tout seuls :</p><div class="ics">${POWER_ORDER.map(k => `<span>${POWERS[k].ic} <b>${POWERS[k].n}</b> : ${POWERS[k].d.toLowerCase()}</span>`).join("")}</div>`)}
+      ${sec("Le terrain change", `<p>Sur beaucoup de niveaux, le terrain évolue en cours de partie. Tu es prévenu <b>2 vagues avant</b> : les cases concernées clignotent en rouge.</p><div class="ics">${Object.values(TERRAIN).map(t => `<span><b>${t.n}</b></span>`).join("")}</div>`)}
+      ${sec("Insectes spéciaux", `<div class="ics"><span>${bi("mouche")}<b>Volants</b> : seules certaines grenouilles les touchent</span><span>${bi("scarabee")}<b>Blindés</b> : les petits coups font peu d'effet</span><span>${bi("phasme")}<b>Camouflés</b> : il faut une Rainette « Yeux rouges »</span><span>${bi("courtiliere")}<b>Souterrains</b> : il faut un Pélobate</span><span>${bi("coccinelle")}<b>Soigneurs</b>, ${bi("araignee")}<b>tisseuses</b>, ${bi("porteuse")}<b>porteuses</b>…</span></div>`)}
+      ${sec("Météo", `<p>Parfois : averse (insectes au sol ralentis), nuit (portée réduite), vent (volants ralentis), lucioles (plus de rosée), héron (il mange une rangée d'insectes).</p>`)}
+      ${sec("Modes de jeu", `<p><b>Difficile</b> (+60 % de vie), <b>Défi du marais</b> (contraintes au choix, plus de galets), <b>sans fin</b> après une victoire, <b>niveau du jour</b>, <b>saison</b> de la semaine, <b>Nuit des lucioles</b> le week-end. Après 2 défaites, un <b>mode détendu</b> est proposé.</p>`)}
+      ${sec("Progresser", `<p>Les <b>galets</b> débloquent grenouilles, améliorations et bonus. Toutes les 3 étoiles, un <b>point de talent</b>. Les exploits débloquent des <b>tenues pour Léo</b> (Profil).</p>`, ICON.pebble)}
+      </div><div class="col"><button id="hlBack">Retour</button></div>`);
+    $("hlBack").onclick = back;
+  }
   // premier « Jouer » : la cinématique d'introduction, puis la carte des mondes
   $("hPlay").onclick = () => { SND.play("click"); if (!D.introSeen && typeof INTRO !== "undefined"){ cancelAnimationFrame(homeRaf); INTRO.play(() => { D.introSeen = 1; META.save(); show("map"); }); } else show("map"); };
   $("hChest").onclick = () => { SND.play("click"); chestModal(); };
@@ -287,10 +344,12 @@ const UI = (() => {
     const st = D.stats, mins = Math.round(st.playTime / 60);
     $("profBody").innerHTML = `<div class="prof"><img src="${RND.frogIcon(D.profile.av, 160, META.look(D.profile.av))}" alt=""><input id="pName" maxlength="16" value="${D.profile.name.replace(/"/g, "")}" aria-label="Nom du héros"></div>
       <h3>Avatar</h3><div class="looks">${FROG_ORDER.filter(t => META.owned(t)).map(t => `<button class="lk${t === D.profile.av ? " on" : ""}" data-av="${t}"><img src="${RND.frogIcon(t, 72, META.look(t))}" alt=""></button>`).join("")}</div>
+      <h3>Tenues de Léo</h3><div class="outfits">${LEO_OUTFITS.map(o => { const ok = META.outfitOk(o); return `<button class="${D.outfit === o.id ? "on" : ""}${ok ? "" : " lock"}" data-out="${o.id}"><img src="${RND.frogIcon("leo", 96, { outfit: o.id })}" alt="">${ok ? "" : "🔒 "}${o.n}${ok ? "" : `<small>${o.d}</small>`}</button>`; }).join("")}</div>
       <h3>Statistiques</h3><div class="stats">
       ${[["Insectes mangés", st.kills], ["Volants mangés", st.flyKills], ["Chefs et mini-chefs", st.bossKills], ["Étoiles", META.totalStars() + " / 120"], ["Niveaux gagnés", st.wins], ["Meilleure vague sans fin", st.bestWave || "—"], ["Grenouilles posées", st.built], ["Améliorations", st.upgrades], ["Rosée ramassée", st.dewTotal], ["Temps de jeu", mins + " min"]].map(([a, b]) => `<div><small>${a}</small><b>${typeof b === "number" ? fmt(b) : b}</b></div>`).join("")}</div>`;
     $("pName").onchange = e => { D.profile.name = e.target.value.trim().replace(/\s+/g, " ") || "Léo"; META.save(); const er = LB.nameErr(D.profile.name); toast(er ? `Nom enregistré. Pour le classement : ${er}` : "Nom enregistré"); };
     document.querySelectorAll("[data-av]").forEach(b => b.onclick = () => { D.profile.av = b.dataset.av; META.save(); renderProfile(); });
+    document.querySelectorAll("[data-out]").forEach(b => b.onclick = () => { const o = LEO_OUTFITS.find(x => x.id === b.dataset.out); if (!META.outfitOk(o)){ toast(`🔒 ${o.d}`); return; } D.outfit = o.id; META.save(); SND.play("click"); renderProfile(); });
   }
   /* ---------- paramètres ---------- */
   function renderSettings(){
@@ -298,13 +357,16 @@ const UI = (() => {
       <label class="tg"><span>Sons</span><input type="checkbox" id="sSnd" ${D.set.sound ? "checked" : ""}><i></i></label>
       <label class="tg"><span>Musique</span><input type="checkbox" id="sMus" ${D.set.music ? "checked" : ""}><i></i></label>
       <label class="tg"><span>Vibrations</span><input type="checkbox" id="sVib" ${D.set.vib ? "checked" : ""}><i></i></label>
+      <label class="tg"><span>Graphismes allégés (vieux téléphones)</span><input type="checkbox" id="sLite" ${D.set.lite ? "checked" : ""}><i></i></label>
       <label class="tg sel"><span>Langue</span><select id="sLang"><option value="fr">Français</option><option value="en" disabled>English (bientôt)</option><option value="es" disabled>Español (bientôt)</option></select></label></div>
-      <h3>Revoir</h3><div class="col"><button id="sIntro">Revoir la cinématique d'introduction</button><button id="sTut">Rejouer le tutoriel au niveau 1</button><button id="sStory">Revoir les dialogues de l'histoire</button></div>
+      <h3>Revoir</h3><div class="col"><button id="sHelp">Comment jouer</button><button id="sIntro">Revoir la cinématique d'introduction</button><button id="sTut">Rejouer le tutoriel au niveau 1</button><button id="sStory">Revoir les dialogues de l'histoire</button></div>
       <h3>Partie</h3><div class="col"><button class="danger" id="sReset">Recommencer la partie à zéro</button></div><p class="note">Croâ Défense · version web de test</p>`;
     $("sSnd").onchange = e => { D.set.sound = e.target.checked; SND.set("sound", D.set.sound); META.save(); };
     $("sMus").onchange = e => { D.set.music = e.target.checked; SND.set("music", D.set.music); META.save(); };
     $("sVib").onchange = e => { D.set.vib = e.target.checked; META.save(); };
+    $("sLite").onchange = e => { D.set.lite = e.target.checked; META.save(); toast(D.set.lite ? "Graphismes allégés : moins d'effets, image un peu moins fine" : "Graphismes complets"); };
     $("sIntro").onclick = () => INTRO.play(() => show("settings"));
+    $("sHelp").onclick = () => help(closeModal);
     $("sTut").onclick = () => { D.tut = 0; delete D.story.w0_intro; META.save(); toast("Le tutoriel reviendra au niveau 1"); };
     $("sStory").onclick = () => { D.story = {}; META.save(); toast("Les dialogues réapparaîtront"); };
     $("sReset").onclick = () => confirmBox("Tout recommencer ?", "Galets, étoiles, grenouilles et améliorations seront effacés. Impossible de revenir en arrière.", "Tout effacer", () => { META.reset(); location.reload(); });
@@ -316,7 +378,8 @@ const UI = (() => {
     D = META.load(); SND.set("sound", D.set.sound); SND.set("music", D.set.music); mapWorld = null;
     document.addEventListener("pointerdown", () => SND.ctx(), { once: true });
     show("home");
+    setTimeout(() => META.checkSeason().then(won => { if (won){ toast("🏆 Top 10 de la saison ! Lauriers de saison débloqués pour Léo (Profil)"); } }).catch(() => {}), 1500);
   }
-  return { init, show, toast, modal, closeModal, busy, say, fakeAd, refreshTop, confirmBox, lbModal, dailyCard, ghostModal };
+  return { init, show, toast, modal, closeModal, busy, say, fakeAd, refreshTop, confirmBox, lbModal, dailyCard, ghostModal, help };
 })();
 window.addEventListener("load", () => UI.init());

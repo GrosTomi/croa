@@ -39,6 +39,11 @@ const LB = (() => {
       if (!r.ok && build) return push(board, name, score);   // colonne « build » pas encore créée : on envoie sans
       return r.ok; }catch(e){ return false; }
   }
+  /* statistiques anonymes de fin de partie (pour repérer les niveaux trop durs) */
+  async function track(o){
+    if (!on()) return false;
+    try{ const r = await req("/rest/v1/croa_events", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ...o, v: 2 }) }); return r.ok; }catch(e){ return false; }
+  }
   /* les 20 meilleurs + ma place */
   async function top(board){
     if (!on()) return { err: "Pas de connexion." };
@@ -53,5 +58,5 @@ const LB = (() => {
       return { rows, me, uid: a && a.uid };
     }catch(e){ return { err: "Impossible de joindre le classement." }; }
   }
-  return { on, nameErr, push, top };
+  return { on, nameErr, push, top, track };
 })();

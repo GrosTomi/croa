@@ -306,3 +306,19 @@ header.top { position: relative; background: linear-gradient(#6CC4B0, var(--pond
 .lbl-list div.gh { cursor: pointer; } .lbl-list div .ghb { font-size: 12px; background: var(--soft); border-radius: 8px; padding: 2px 6px; margin-left: 4px; }
 .ghostimg { width: 100%; border-radius: 14px; display: block; margin: 6px 0; }
 .pad .heat { position: absolute; left: -6px; bottom: -6px; font-size: 11px; background: #FF8A3D; color: #fff; border-radius: 8px; padding: 1px 5px; font-weight: 700; }
+
+/* ===== aide, saison, événement, tenues, mode détendu ===== */
+.hometop .tl { display: flex; gap: 8px; } .gear.hq { font-size: 24px; font-weight: 700; color: #fff; }
+.homebtns .season { background: linear-gradient(#E3F0FF, #C9E0FF) !important; box-shadow: 0 4px 0 #8FB3E0 !important; }
+.homebtns .event { background: linear-gradient(#2E2A55, #45407A) !important; color: #FFF3A0; box-shadow: 0 4px 0 #1E1A3A !important; }
+.homebtns .event.off { opacity: .75; }
+.homebtns { gap: 8px; } .homebtns button { padding: 12px 14px; }
+.help { text-align: left; }
+.help section { background: #fff; border-radius: 14px; padding: 10px 12px; margin: 8px 0; box-shadow: 0 2px 0 rgba(43,33,64,.08); }
+.help h3 { font-size: 16px; margin: 0 0 4px; display: flex; align-items: center; gap: 6px; } .help h3 img { width: 30px; height: 30px; }
+.help p { font-size: 14px; color: var(--ink2); margin: 3px 0; line-height: 1.35; } .help p b { color: var(--ink); }
+.help .ics { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .help .ics span { font-size: 12px; background: var(--soft); border-radius: 8px; padding: 2px 6px; display: inline-block; line-height: 1.35; } .help .ics img { width: 22px; height: 22px; vertical-align: middle; margin-right: 2px; }
+.outfits { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.outfits button { background: #fff; border-radius: 14px; padding: 6px; box-shadow: 0 2px 0 rgba(43,33,64,.1); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; }
+.outfits button img { width: 64px; height: 64px; } .outfits button.on { outline: 3px solid var(--leaf); } .outfits button.lock { opacity: .55; } .outfits button small { font-weight: 400; color: var(--ink2); font-size: 11px; line-height: 1.2; }
+.diff button.relax.on { background: #6FB7E8; box-shadow: 0 3px 0 #3E86B8; }

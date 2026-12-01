@@ -14,7 +14,7 @@ const GAME = (() => {
 
   /* ---------- mise en page ---------- */
   function layout(){
-    const W = innerWidth, H = innerHeight, dpr = Math.min(2.5, devicePixelRatio || 1);
+    const W = innerWidth, H = innerHeight, dpr = Math.min(META.data().set.lite ? 1.25 : 2.5, devicePixelRatio || 1);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px";
     const top = ($("hud").offsetHeight || 64) + 6, bot = ($("bottom").offsetHeight || 150) + 6;
     const cs = Math.min(W / 9.5, (H - top - bot) / 12.6), ox = (W - cs * 9) / 2, oy = top + (H - top - bot - cs * 12) / 2;
@@ -26,21 +26,21 @@ const GAME = (() => {
 
   /* ---------- démarrage ---------- */
   function start(i, opts = {}){
-    idx = i; startOpts = opts; adDew = !!opts.adDew; daily = opts.daily || null; chal = opts.chal || null; mode = daily ? "daily" : chal ? "chal" : opts.hard ? "hard" : "normal";
+    idx = i; startOpts = opts; adDew = !!opts.adDew; daily = opts.daily || null; chal = opts.chal || null; mode = daily ? (daily.kind || "daily") : chal ? "chal" : opts.hard ? "hard" : opts.relaxed ? "relaxed" : "normal";
     if (daily){ const dl = META.dailyLevel(daily); LV = dl.L; S = ENG.create(LV, dl.opts); }
-    else { LV = LEVELS[i]; S = ENG.create(LV, { ...META.engineOpts(i), ...(chal ? META.chalOpts(chal) : {}), hard: mode === "hard" }); }
+    else { LV = LEVELS[i]; S = ENG.create(LV, { ...META.engineOpts(i), ...(chal ? META.chalOpts(chal) : {}), hard: mode === "hard", ...(mode === "relaxed" ? { hpMul: .8, relaxed: true } : {}) }); }
     powPick = heroPick = false; hideUndo(); setHand(null);
     if (adDew) S.dew += 100; tutStep = -1; tutCell = null; slow = 0; flash = 0; pvWave = -1;
     const Dset = META.data().set; sel = null; leapPick = false; drag = null; fx = []; paused = false; speed = Math.min(Dset.speed || 1, META.data().speed3 ? 3 : 2); endlessSnap = null; hudCache = {};
     document.body.classList.add("ingame"); $("game").classList.add("on");
     buildBar(); layout(); closeMenu(); updateHud(true);
     SND.music(LV.w); running = true; lastT = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
-    const D = META.data(), st = mode === "normal" ? LEVEL_STORY[i] : null;
+    const D = META.data(), st = mode === "normal" || mode === "relaxed" ? LEVEL_STORY[i] : null;
     const intros = () => {   // présentation du héros puis des pouvoirs, une seule fois
       if (S.heroOn && !D.story.hero_intro){ D.story.hero_intro = 1; META.save(); UI.say(STORY.hero_intro, () => { setHand("hero"); intros(); }); return; }
       if (S.powOn && !D.story.pow_intro){ D.story.pow_intro = 1; META.save(); UI.say(STORY.pow_intro, () => { if (!handMode) setHand("powers"); }); return; } };
-    const afterStory = () => { if (mode === "normal" && i === 0 && !D.tut) tutorial(0);
-      if (mode === "hard") banner("Mode difficile : insectes +60 % de vie", "boss"); if (daily) banner(`Niveau du jour · ${daily.rule.n}`, "");
+    const afterStory = () => { if ((mode === "normal" || mode === "relaxed") && i === 0 && !D.tut) tutorial(0);
+      if (mode === "hard") banner("Mode difficile : insectes +60 % de vie", "boss"); if (daily) banner(daily.kind ? daily.rule.n : `Niveau du jour · ${daily.rule.n}`, ""); if (mode === "relaxed") banner("Mode détendu : insectes −20 % de vie, 2 étoiles au plus", "");
       if (chal) banner(`Défi du marais · ${META.heatOf(chal)} 🔥`, "boss"); intros(); };
     if (st && st.before && !D.story[st.before]){ D.story[st.before] = 1; META.save(); UI.say(STORY[st.before], afterStory); } else afterStory();
   }
@@ -51,7 +51,7 @@ const GAME = (() => {
   function buildBar(){
     const bar = $("bar"); bar.innerHTML = "";
     if (S.heroOn){ const b = document.createElement("div"); b.className = "fcard hero"; b.dataset.t = "leo";
-      b.innerHTML = `<img src="${RND.frogIcon("leo", 96)}" alt=""><span class="pr" id="heroLbl">Gratuit</span><i class="xp"><b id="heroXp"></b></i>`;
+      b.innerHTML = `<img src="${RND.frogIcon("leo", 96, { outfit: META.data().outfit })}" alt=""><span class="pr" id="heroLbl">Gratuit</span><i class="xp"><b id="heroXp"></b></i>`;
       b.addEventListener("pointerdown", e => { e.preventDefault(); if (S && S.hero){ openMenu(S.hero); SND.play("click"); } else startDrag("leo", e); }); bar.appendChild(b); }
     FROG_ORDER.filter(t => META.owned(t) && !(S.opt.ban || []).includes(t)).forEach(t => {
       const F = FROGS[t], b = document.createElement("div"); b.className = "fcard"; b.dataset.t = t;
@@ -110,7 +110,7 @@ const GAME = (() => {
   function bindModes(m, f){ m.querySelectorAll(".md").forEach(b => b.onclick = () => { f.mode = b.dataset.m; META.data().modes[f.t] = f.mode; META.save(); SND.play("click"); openMenu(f); }); }
   function heroMenu(f){
     const m = $("fmenu"), st = ENG.stats(S, f), need = HERO.need(f.hl), pct = f.hl >= HERO.max ? 100 : Math.round(f.xp / need * 100);
-    m.innerHTML = `<div class="fmh"><img src="${RND.frogIcon("leo", 64)}" alt=""><div><b>${heroName()}</b><small>Héros · niveau ${f.hl}${f.hl >= HERO.max ? " (max)" : ""}</small></div><button class="x" id="fmX">✕</button></div>
+    m.innerHTML = `<div class="fmh"><img src="${RND.frogIcon("leo", 64, { outfit: META.data().outfit })}" alt=""><div><b>${heroName()}</b><small>Héros · niveau ${f.hl}${f.hl >= HERO.max ? " (max)" : ""}</small></div><button class="x" id="fmX">✕</button></div>
       <div class="xpbar"><i style="width:${pct}%"></i></div><small id="fmXp">${f.hl >= HERO.max ? "Niveau maximum atteint" : `${Math.floor(f.xp)} / ${need} expérience · chaque insecte mangé en rapporte`}</small>
       <div class="perks">${Object.entries(HERO.perks).map(([l, d]) => `<span class="${f.hl >= +l ? "" : "no"}">${f.hl >= +l ? "✓" : "🔒"} Niveau ${l} : ${d}</span>`).join("")}</div>
       ${modeChips(f, st)}${infoLine(f, st)}${synInfo(f)}
@@ -155,7 +155,7 @@ const GAME = (() => {
   function showUndo(f){ undoF = f; undoT = 3; const b = $("undo"); b.classList.add("on"); placeUndo(); }
   function placeUndo(){ if (!undoF) return; const b = $("undo"); b.style.left = Math.max(8, Math.min(innerWidth - b.offsetWidth - 8, px(undoF.x) - b.offsetWidth / 2)) + "px"; b.style.top = Math.max(60, py(undoF.y) - R.cs * 1.25 - 20) + "px"; }
   function hideUndo(){ undoF = null; $("undo").classList.remove("on"); }
-  $("undo").onclick = () => { if (undoF && S && ENG.unplace(S, undoF)){ SND.play("coin"); UI.toast("Pose annulée, rosée rendue"); } hideUndo(); };
+  $("undo").onclick = () => { if (undoF && S && ENG.unplace(S, undoF)){ SND.play("undo"); UI.toast("Pose annulée, rosée rendue"); } hideUndo(); };
   /* ---------- main du tutoriel ---------- */
   function setHand(m){ handMode = m; handT0 = time; if (!m) $("tutHand").classList.remove("on"); }
   function rectC(el){ const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
@@ -182,11 +182,12 @@ const GAME = (() => {
   function pauseMenu(){
     if (!S) return; paused = true; const D = META.data();
     UI.modal(`<h2>Pause</h2><p class="sub">${LV.n}${S.endless ? " · mode sans fin" : ""}</p>
-      <div class="col"><button class="big" id="pResume">Reprendre</button><button id="pRestart">Recommencer</button><button id="pQuit">${daily ? "Terminer et enregistrer mon score" : S.endless ? "Terminer le mode sans fin" : "Quitter le niveau"}</button></div>
+      <div class="col"><button class="big" id="pResume">Reprendre</button><button id="pRestart">Recommencer</button><button id="pHelp">Comment jouer</button><button id="pQuit">${daily ? "Terminer et enregistrer mon score" : S.endless ? "Terminer le mode sans fin" : "Quitter le niveau"}</button></div>
       <div class="toggles"><label><input type="checkbox" id="pSnd" ${D.set.sound ? "checked" : ""}> Sons</label><label><input type="checkbox" id="pMus" ${D.set.music ? "checked" : ""}> Musique</label></div>`);
     $("pResume").onclick = () => { UI.closeModal(); paused = false; };
     $("pRestart").onclick = () => { UI.closeModal(); start(idx, startOpts); };
-    $("pQuit").onclick = () => { UI.closeModal(); if (daily) dailyEnd(); else if (S.endless) endEndless(); else if (chal){ albumToast(META.finishChal(idx, S, false, chal).album); quit(); UI.show("map"); } else { albumToast(META.finishLevel(idx, S, false, mode === "hard").album); quit(); UI.show("map"); } };
+    $("pHelp").onclick = () => UI.help(() => pauseMenu());
+    $("pQuit").onclick = () => { UI.closeModal(); if (!daily && !S.endless) sendStats(false); if (daily) dailyEnd(); else if (S.endless) endEndless(); else if (chal){ albumToast(META.finishChal(idx, S, false, chal).album); quit(); UI.show("map"); } else { albumToast(META.finishLevel(idx, S, false, mode === "hard").album); quit(); UI.show("map"); } };
     $("pSnd").onchange = e => { D.set.sound = e.target.checked; SND.set("sound", D.set.sound); META.save(); };
     $("pMus").onchange = e => { D.set.music = e.target.checked; SND.set("music", D.set.music); META.save(); };
   }
@@ -222,7 +223,7 @@ const GAME = (() => {
 
   /* ---------- fin de niveau ---------- */
   function onWin(){
-    SND.play("win"); if (chal){ const r = META.finishChal(idx, S, true, chal); albumToast(r.album); endScreen(true, r); return; }
+    SND.play("win"); sendStats(true); if (chal){ const r = META.finishChal(idx, S, true, chal); albumToast(r.album); endScreen(true, r); return; }
     const r = META.finishLevel(idx, S, true, mode === "hard"); albumToast(r.album); endlessSnap = { ...S.stats, types: { ...S.stats.types }, byType: { ...S.stats.byType } };
     const st = mode === "normal" ? LEVEL_STORY[idx] : null, D = META.data();
     const show = () => endScreen(true, r);
@@ -231,14 +232,15 @@ const GAME = (() => {
   function endScreen(won, r){
     paused = true; const stars = r.stars;
     const lines = r.lines.map(([t, g]) => `<div class="gl"><span>${t}</span><b>+${g} ${ICON.pebble}</b></div>`).join("") || `<div class="gl"><span>Aucun galet cette fois</span></div>`;
-    UI.modal(`<h2>${won ? (chal ? `Défi réussi ! ${r.heat} 🔥` : mode === "hard" ? "Victoire en difficile ! 👑" : "Victoire !") : "Le nid est envahi…"}</h2>
+    UI.modal(`<h2>${won ? (mode === "relaxed" ? "Victoire en mode détendu !" : chal ? `Défi réussi ! ${r.heat} 🔥` : mode === "hard" ? "Victoire en difficile ! 👑" : "Victoire !") : "Le nid est envahi…"}</h2>
       ${won ? `<div class="stars">${[1, 2, 3].map(k => `<span class="st${k <= stars ? " on" : ""}" style="animation-delay:${k * .35}s">★</span>`).join("")}</div><p class="sub">${S.tad} têtard${S.tad > 1 ? "s" : ""} sur ${S.maxTad} sauvés</p>`
         : `<p class="sub">Tu as tenu ${S.cleared} vague${S.cleared > 1 ? "s" : ""} sur ${S.waves}.</p>`}
       ${recap()}
       <div class="gains">${lines}<div class="gl tot"><span>Total</span><b>+${r.gal} ${ICON.pebble}</b></div></div>
       ${r.gal ? `<button class="ad" id="eAd">▶ Regarder une pub (test) : galets ×2</button>` : ""}
       <div class="col">${won && !chal ? `<button class="big" id="eEndless">Continuer en mode sans fin</button>` : !won ? `<button class="big" id="eRetry">Réessayer</button>` : ""}
-      ${won ? `<button id="eRetry">Rejouer</button>` : ""}<button id="eMap">Carte</button></div>`);
+      ${won ? `<button id="eRetry">Rejouer</button>` : ""}${!won && mode === "normal" && (META.data().loss[idx] || 0) >= 2 ? `<button id="eRelax">Réessayer en mode détendu (insectes −20 % de vie, 2 étoiles max)</button>` : ""}<button id="eMap">Carte</button></div>`);
+    if ($("eRelax")) $("eRelax").onclick = () => { UI.closeModal(); start(idx, { ...startOpts, relaxed: true }); };
     if (won) setTimeout(() => { for (let k = 1; k <= stars; k++) setTimeout(() => SND.play("star"), k * 350); }, 50);
     if ($("eAd")) $("eAd").onclick = () => { UI.fakeAd(() => { META.data().gal += r.gal; META.save(); UI.toast(`+${r.gal} galets en plus !`); $("eAd").remove(); UI.refreshTop(); }); };
     if ($("eEndless")) $("eEndless").onclick = () => { UI.closeModal(); ENG.startEndless(S); paused = false; banner("Mode sans fin ! Tiens le plus longtemps possible", ""); updateHud(true); };
@@ -248,10 +250,12 @@ const GAME = (() => {
   }
   /* les 3 grenouilles qui ont fait le plus de dégâts */
   function recap(){ const top = S.frogs.filter(f => f.dmg > 0).sort((a, b) => b.dmg - a.dmg).slice(0, 3); if (!top.length) return "";
-    return `<p class="sub" style="margin-bottom:0">Tes meilleures grenouilles</p><div class="recap">${top.map((f, k) => `<div class="${k ? "" : "mvp"}"><img src="${RND.frogIcon(f.t, 92, f.hero ? {} : META.look(f.t))}" alt=""><b>${k ? "" : "★ "}${f.hero ? heroName() : FROGS[f.t].n}</b>${fmt(f.dmg)} dégâts<br>${fmt(f.kills)} mangés</div>`).join("")}</div>`; }
+    return `<p class="sub" style="margin-bottom:0">Tes meilleures grenouilles</p><div class="recap">${top.map((f, k) => `<div class="${k ? "" : "mvp"}"><img src="${RND.frogIcon(f.t, 92, f.hero ? { outfit: META.data().outfit } : META.look(f.t))}" alt=""><b>${k ? "" : "★ "}${f.hero ? heroName() : FROGS[f.t].n}</b>${fmt(f.dmg)} dégâts<br>${fmt(f.kills)} mangés</div>`).join("")}</div>`; }
+  function sendStats(won){ if (!S) return; LB.track({ level: daily ? daily.base : idx, mode: S.endless ? "endless" : mode, won: !!won, wave: S.cleared, waves: Math.min(S.waves, 999), tad: S.tad, max_tad: S.maxTad, secs: Math.round(S.t),
+      frogs: S.frogs.filter(f => !f.hero).length, hero: S.hero ? S.hero.hl : 0, powers: S.stats.powers || 0, heat: chal ? META.heatOf(chal) : 0 }); }
   const buildOf = () => S.frogs.map(f => [f.t, f.x, f.y, f.hero ? f.hl : f.lvl, f.path ? f.path + f.tier : ""]);
   function endEndless(){
-    const D = META.data(), L = LV, snap = endlessSnap || S.stats, st = S.stats;
+    sendStats(true); const D = META.data(), L = LV, snap = endlessSnap || S.stats, st = S.stats;
     META.addStats({ kills: st.kills - snap.kills, flyKills: st.fly - snap.fly, armorKills: st.armor - snap.armor, bossKills: st.boss - snap.boss, built: st.built - snap.built, upgrades: st.upgrades - snap.upgrades, dewTotal: st.dewGot - snap.dewGot, waves: 0, endlessWaves: Math.max(0, S.cleared - L.waves) });
     const by = {}; for (const t in st.byType) { const v = st.byType[t] - ((snap.byType || {})[t] || 0); if (v > 0) by[t] = v; } albumToast(META.addAlbum(by));
     const n = Math.max(0, S.cleared - L.waves), g = n * (L.boss ? 2 : 1), rec = Math.max(D.best[idx] || 0, S.cleared), isRec = S.cleared > (D.best[idx] || 0);
@@ -272,14 +276,15 @@ const GAME = (() => {
 
   function albumToast(list){ if (list && list.length) setTimeout(() => UI.toast(`📖 Nouveau dans l'album : ${list.map(t => BUGS[t].n).join(", ")}`), 900); }
   function dailyEnd(){
-    paused = true; const D = META.data(), r = META.dailyFinish(daily, S); albumToast(r.album); LB.push("D" + daily.key, D.profile.name, r.score, buildOf());
+    paused = true; sendStats(false); const D = META.data(), kind = daily.kind, r = kind ? META.modeFinish(daily, S) : META.dailyFinish(daily, S), board = daily.board || "D" + daily.key; albumToast(r.album); LB.push(board, D.profile.name, r.score, buildOf());
+    if (r.outfit) setTimeout(() => UI.toast("🏮 Nouvelle tenue pour Léo : Lanterne des lucioles !"), 1500);
     const lines = r.lines.map(([t, g]) => `<div class="gl"><span>${t}</span><b>+${g} ${ICON.pebble}</b></div>`).join("") || `<div class="gl"><span>Pas de nouveau record aujourd'hui</span></div>`;
-    UI.modal(`<h2>Niveau du jour</h2><p class="sub">Tu as tenu <b>${r.score}</b> vague${r.score > 1 ? "s" : ""}${r.record ? " · record du jour !" : ""}</p>
+    UI.modal(`<h2>${kind === "season" ? "Saison de la semaine" : kind === "event" ? "Nuit des lucioles" : "Niveau du jour"}</h2><p class="sub">Tu as tenu <b>${r.score}</b> vague${r.score > 1 ? "s" : ""}${r.record ? (kind ? " · nouveau record !" : " · record du jour !") : ""}</p>
       ${recap()}<div class="gains">${lines}</div>${r.gal ? `<button class="ad" id="eAd">▶ Regarder une pub (test) : galets ×2</button>` : ""}
-      <button class="lbbtn" id="eLb">🏆 Classement du jour</button>
+      <button class="lbbtn" id="eLb">🏆 Classement ${kind === "season" ? "de la saison" : kind === "event" ? "de l'événement" : "du jour"}</button>
       <div class="col"><button class="big" id="eRetry">Réessayer</button><button id="eMap">Accueil</button></div>`);
     if ($("eAd")) $("eAd").onclick = () => UI.fakeAd(() => { D.gal += r.gal; META.save(); UI.toast(`+${r.gal} galets en plus !`); $("eAd").remove(); UI.refreshTop(); });
-    $("eLb").onclick = () => UI.lbModal("D" + daily.key, "Niveau du jour", "vague", () => { quit(); UI.show("home"); });
+    $("eLb").onclick = () => UI.lbModal(board, kind === "season" ? "Saison de la semaine" : kind === "event" ? "Nuit des lucioles" : "Niveau du jour", "vague", () => { quit(); UI.show("home"); });
     $("eRetry").onclick = () => { UI.closeModal(); start(idx, startOpts); };
     $("eMap").onclick = () => { UI.closeModal(); quit(); UI.show("home"); };
     UI.refreshTop();
@@ -289,7 +294,7 @@ const GAME = (() => {
   function handle(ev){
     switch (ev.k){
       case "tongue": fx.push({ k: "tongue", f: ev.f, x: ev.x, y: ev.y, t: 0, d: ev.big ? .25 : .14, big: ev.big }); SND.play(ev.big ? "gulp" : "tongue"); break;
-      case "kill": { const n = ev.boss ? 24 : 5; for (let i = 0; i < n; i++) fx.push({ k: "part", star: 1, x: ev.x, y: ev.y, vx: (Math.random() - .5) * (ev.boss ? 6 : 3), vy: (Math.random() - .9) * (ev.boss ? 6 : 3), t: 0, d: ev.boss ? 1.2 : .55, col: ev.boss ? "#FFD84D" : ["#9EE6FF", "#FFE14D", "#FFFFFF"][i % 3], r: Math.random() * 6 });
+      case "kill": { const n = META.data().set.lite ? (ev.boss ? 8 : 0) : ev.boss ? 24 : 5; for (let i = 0; i < n; i++) fx.push({ k: "part", star: 1, x: ev.x, y: ev.y, vx: (Math.random() - .5) * (ev.boss ? 6 : 3), vy: (Math.random() - .9) * (ev.boss ? 6 : 3), t: 0, d: ev.boss ? 1.2 : .55, col: ev.boss ? "#FFD84D" : ["#9EE6FF", "#FFE14D", "#FFFFFF"][i % 3], r: Math.random() * 6 });
         if (ev.boss){ slow = 1.6; flash = .5; shake = .4; SND.play("bossdown"); setTimeout(() => banner(`${BUGS[ev.t].n} est vaincu !`, ""), 300); }
         if (fx.filter(f => f.k === "txt").length < 14) fx.push({ k: "txt", x: ev.x, y: ev.y - .3, s: "+" + ev.g, t: 0, d: .8, col: "#BFF3FF" }); SND.play("kill"); break; }
       case "leak": nestFlash = .5; shake = .25; vib(40); SND.play("leak"); fx.push({ k: "txt", x: S.nest.x, y: S.nest.y - .6, s: "−" + ev.n + " têtard" + (ev.n > 1 ? "s" : ""), t: 0, d: 1.2, col: "#FF8A8A", big: 1 }); break;
@@ -309,20 +314,22 @@ const GAME = (() => {
       case "place": ev.f.born = time; hudCache._hc = null; break;
       case "unplace": if (sel === ev.f) closeMenu(); break;
       case "heromove": ev.f.hop = { from: ev.from, t: time }; if (sel === ev.f) closeMenu(); break;
-      case "herolvl": { const l = ev.f.hl, pk = HERO.perks[l]; banner(`${heroName()} passe au niveau ${l} !${pk ? " " + pk : ""}`, ""); SND.play("star");
+      case "herolvl": { const l = ev.f.hl, pk = HERO.perks[l]; banner(`${heroName()} passe au niveau ${l} !${pk ? " " + pk : ""}`, ""); SND.play("herolvl");
         for (let i = 0; i < 12; i++) fx.push({ k: "part", star: 1, x: ev.f.x, y: ev.f.y, vx: (Math.random() - .5) * 3, vy: -Math.random() * 3, t: 0, d: .8, col: "#FFD84D" }); if (sel === ev.f) hudCache._sig = null; break; }
-      case "power": SND.play(ev.p === "rain" ? "event" : ev.p === "free" ? "coin" : "click"); break;
-      case "crapo": fx.push({ k: "crapo", x: ev.x, y: ev.y, r: ev.r, t: 0, d: .55 }); shake = .3; vib(30); SND.play("gulp"); break;
+      case "power": SND.play(ev.p === "rain" ? "rain" : ev.p === "free" ? "free" : "click"); break;
+      case "crapo": fx.push({ k: "crapo", x: ev.x, y: ev.y, r: ev.r, t: 0, d: .55 }); shake = .3; vib(30); SND.play("crapo"); break;
       case "terrain": terrainFx(ev); break;
+      case "warn": banner(`Dans 2 vagues : ${WARN_MSG[ev.t]}`, ""); SND.play("warn"); break;
       case "wave": pvWave = -1; break;
       case "won": setTimeout(onWin, 500); break;
-      case "lost": setTimeout(() => { SND.play("lose"); if (daily) dailyEnd(); else if (S.endless) endEndless(); else if (chal){ const r = META.finishChal(idx, S, false, chal); albumToast(r.album); endScreen(false, r); } else { const r = META.finishLevel(idx, S, false, mode === "hard"); albumToast(r.album); endScreen(false, r); } }, 500); break;
+      case "lost": setTimeout(() => { SND.play("lose"); if (!daily && !S.endless) sendStats(false); if (daily) dailyEnd(); else if (S.endless) endEndless(); else if (chal){ const r = META.finishChal(idx, S, false, chal); albumToast(r.album); endScreen(false, r); } else { const r = META.finishLevel(idx, S, false, mode === "hard"); albumToast(r.album); endScreen(false, r); } }, 500); break;
     }
   }
 
   const TER_MSG = { open: "Un nouveau passage s'ouvre ! Les insectes arrivent aussi par là", sink: "Des nénuphars coulent ! D'autres remontent à la surface", fall: "Un arbre tombe ! Des cases disparaissent, une case bonus de portée apparaît",
     tide: "La marée monte : insectes au sol ralentis, portée −10 %", cavein: "Éboulement : un tunnel se creuse sous le chemin", collapse: "Le tunnel s'effondre : les insectes repassent en surface" };
-  function terrainFx(ev){ banner(TER_MSG[ev.t], ev.t === "open" ? "boss" : ""); SND.play("event"); if (ev.t !== "tide"){ bgc = RND.background(S, LV, WORLDS[LV.w].theme, R); shake = Math.max(shake, .25); hudCache._hc = null; }
+  const WARN_MSG = { open: "un passage va s'ouvrir (cases en rouge)", sink: "des nénuphars vont couler (en rouge), d'autres apparaître (en jaune)", fall: "un arbre va tomber (en rouge), case bonus en jaune", tide: "la marée va monter", cavein: "un tunnel va se creuser (cases en rouge)", collapse: "le tunnel va s'effondrer" };
+  function terrainFx(ev){ banner(TER_MSG[ev.t], ev.t === "open" ? "boss" : ""); SND.play("terrain"); if (ev.t !== "tide"){ bgc = RND.background(S, LV, WORLDS[LV.w].theme, R); shake = Math.max(shake, .25); hudCache._hc = null; }
     (ev.cells || []).forEach(([x, y]) => { for (let i = 0; i < 8; i++) fx.push({ k: "part", x, y, vx: (Math.random() - .5) * 2.5, vy: -Math.random() * 2.5, t: 0, d: .7, col: ev.t === "sink" ? "#BFF3FF" : "#8A6236" }); });
     (ev.fresh || []).forEach(([x, y]) => fx.push({ k: "ring", x, y, r: .5, t: 0, d: .8, col: "#FFE14D" }));
     (ev.moved || []).forEach(m => { m.f.hop = { from: m.from, t: time }; }); if (sel && !S.frogs.includes(sel)) closeMenu(); }
@@ -344,7 +351,7 @@ const GAME = (() => {
     c.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
     let sx = 0, sy = 0; if (shake > 0){ shake -= dt; sx = (Math.random() - .5) * 6; sy = (Math.random() - .5) * 6; }
     c.translate(sx, sy); c.drawImage(bgc, 0, 0, R.W, R.H);
-    RND.ambient(c, WORLDS[LV.w].theme, R, time);
+    const lite = META.data().set.lite; if (!lite) RND.ambient(c, WORLDS[LV.w].theme, R, time);
     // nid : têtards
     const nx = px(S.nest.x), ny = py(S.nest.y), show = Math.min(12, Math.ceil(S.tad / S.maxTad * 12));
     for (let i = 0; i < show; i++){ const a = time * 1.5 + i * 2.1, r = cs * (.12 + (i % 3) * .07); RND.ell(c, nx + Math.cos(a) * r * 1.4, ny + Math.sin(a) * r * .6, cs * .045, cs * .035, "#2B2140"); }
@@ -355,6 +362,10 @@ const GAME = (() => {
     if (drag){ for (let y = 0; y < 12; y++) for (let x = 0; x < 9; x++) if (ENG.canPlace(S, x, y)){ c.globalAlpha = .35 + .15 * Math.sin(time * 6); RND.circ(c, px(x), py(y), cs * .4, "#FFFFFF"); c.globalAlpha = 1; }
       if (drag.cell){ const F = FROGS[drag.t], r = F.range * (S.grid[drag.cell.y][drag.cell.x].bonus === "range" ? 1.2 : LV.dark); rangeCircle(px(drag.cell.x), py(drag.cell.y), r * cs, true);
         RND.frog(c, drag.t, px(drag.cell.x), py(drag.cell.y), cs * .9, { time, ...META.look(drag.t) }); } }
+    if (S.warn && (S.warn.cells.length || (S.warn.fresh || []).length)){ const a = .45 + .35 * Math.sin(time * 6); c.strokeStyle = `rgba(255,70,90,${a})`; c.lineWidth = 3; c.setLineDash([6, 4]);
+      for (const [x, y] of S.warn.cells){ c.fillStyle = `rgba(255,60,80,${a * .35})`; c.beginPath(); c.arc(px(x), py(y), cs * .44, 0, 7); c.fill(); c.lineWidth = 4; c.stroke(); }
+      c.strokeStyle = `rgba(255,216,77,${a})`; for (const [x, y] of S.warn.fresh || []){ c.fillStyle = `rgba(255,216,77,${a * .3})`; c.beginPath(); c.arc(px(x), py(y), cs * .44, 0, 7); c.fill(); c.stroke(); } c.setLineDash([]);
+      c.fillStyle = "rgba(255,255,255,.95)"; c.font = `700 ${cs * .26}px Fredoka, sans-serif`; c.textAlign = "center"; const [wx, wy] = S.warn.cells[0] || S.warn.fresh[0]; c.strokeStyle = "rgba(43,33,64,.8)"; c.lineWidth = 3; const tx = `${S.warn.w - S.wave}`; c.strokeText("⏳" + tx, px(wx), py(wy) - cs * .5); c.fillText("⏳" + tx, px(wx), py(wy) - cs * .5); }
     if (heroPick){ for (let y = 0; y < 12; y++) for (let x = 0; x < 9; x++) if (ENG.canPlace(S, x, y)){ c.globalAlpha = .35 + .15 * Math.sin(time * 6); RND.circ(c, px(x), py(y), cs * .4, "#FFD84D"); c.globalAlpha = 1; } }
     if (tutCell && tutStep === 0){ c.strokeStyle = "#FFE14D"; c.lineWidth = 4; c.beginPath(); c.arc(px(tutCell.x), py(tutCell.y), cs * (.45 + .08 * Math.sin(time * 6)), 0, 7); c.stroke(); }
     if (sel){ const st = ENG.stats(S, sel); rangeCircle(px(sel.x), py(sel.y), st.range * cs, false);
@@ -367,7 +378,7 @@ const GAME = (() => {
         c.fillStyle = "#FFE14D"; c.font = `${cs * .3}px sans-serif`; c.textAlign = "center"; c.fillText("✦", (px(o.x) + px(synFocus.x)) / 2, (py(o.y) + py(synFocus.y)) / 2 + cs * .1); } c.setLineDash([]); }
     for (const f of frogs){ let hy = 0, hs = 1, hx = 0; if (f.born != null){ const k = (time - f.born) / .45; if (k < 1){ hy = -Math.sin(k * Math.PI) * cs * .7; hs = .7 + .3 * k; } else f.born = null; }
       if (f.hop){ const k = (time - f.hop.t) / .5; if (k < 1){ hx = (f.hop.from[0] - f.x) * cs * (1 - k); hy = (f.hop.from[1] - f.y) * cs * (1 - k) - Math.sin(k * Math.PI) * cs * .9; } else f.hop = null; }
-      RND.frog(c, f.t, px(f.x) + hx, py(f.y) + hy, cs * .9 * hs, { time, ph: f.id, anim: f.anim, face: f.face, lvl: f.hero ? null : f.lvl, tier: f.tier, path: f.path, ...(f.hero ? {} : META.look(f.t)) });
+      RND.frog(c, f.t, px(f.x) + hx, py(f.y) + hy, cs * .9 * hs, { time, ph: f.id, anim: f.anim, face: f.face, lvl: f.hero ? null : f.lvl, tier: f.tier, path: f.path, ...(f.hero ? { outfit: META.data().outfit } : META.look(f.t)) });
       if (f.hero){ const bx = px(f.x) + hx + cs * .34, by = py(f.y) + hy - cs * .34; RND.circ(c, bx, by, cs * .17, "#FF9A3D"); c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.arc(bx, by, cs * .17, 0, 7); c.stroke();
         c.fillStyle = "#fff"; c.font = `700 ${cs * .2}px Fredoka, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(f.hl, bx, by + 1); c.textBaseline = "alphabetic";
         if (f.hl < HERO.max){ c.strokeStyle = "rgba(43,33,64,.25)"; c.lineWidth = 3; c.beginPath(); c.arc(px(f.x) + hx, py(f.y) + hy + cs * .43, cs * .22, Math.PI * .15, Math.PI * .85); c.stroke();
@@ -386,11 +397,12 @@ const GAME = (() => {
     // météo et héron
     if (S.evt){ const k = S.evt.k, a = Math.min(1, S.evt.t / 2, (S.evt.max - S.evt.t) / 1.5);
       if (k === "rain"){ c.strokeStyle = `rgba(200,230,255,${.5 * a})`; c.lineWidth = 1.5; for (let i = 0; i < 70; i++){ const x = (RND.hash(i, 1) * R.W + time * 40) % R.W, y = (RND.hash(i, 2) * R.H + time * 600) % R.H; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 4, y + 14); c.stroke(); } }
+      if (k === "fireflies" && LV.permEvt){ c.fillStyle = "rgba(20,16,50,.32)"; c.fillRect(0, 0, R.W, R.H); }
       if (k === "night"){ c.fillStyle = `rgba(20,16,50,${.35 * a})`; c.fillRect(0, 0, R.W, R.H); }
       if (k === "wind"){ c.strokeStyle = `rgba(255,255,255,${.45 * a})`; c.lineWidth = 2; for (let i = 0; i < 14; i++){ const y = RND.hash(i, 5) * R.H, x = (RND.hash(i, 6) * R.W + time * 400) % (R.W + 120) - 60; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 30, y - 6, x + 60, y); c.stroke(); } }
       if (k === "fireflies") for (let i = 0; i < 26; i++){ const x = R.ox + (RND.hash(i, 7) * 9 + Math.sin(time + i) * .3) * cs, y = R.oy + (RND.hash(i, 8) * 12 + Math.cos(time * .8 + i) * .3) * cs; c.globalAlpha = a * (.5 + .5 * Math.sin(time * 4 + i)); RND.circ(c, x, y, cs * .08, "#FFF58A"); RND.circ(c, x, y, cs * .03, "#FFFFFF"); c.globalAlpha = 1; } }
     if (S.rainT > 0){ const a = Math.min(1, S.rainT / 1.5, (POWERS.rain.dur - S.rainT) / .5 + .2); c.fillStyle = `rgba(60,90,140,${.18 * a})`; c.fillRect(0, 0, R.W, R.H); c.strokeStyle = `rgba(210,235,255,${.7 * a})`; c.lineWidth = 2;
-      for (let i = 0; i < 120; i++){ const x = (RND.hash(i, 3) * R.W + time * 60) % R.W, y = (RND.hash(i, 4) * R.H + time * 900) % R.H; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 5, y + 18); c.stroke(); } }
+      for (let i = 0; i < (lite ? 30 : 120); i++){ const x = (RND.hash(i, 3) * R.W + time * 60) % R.W, y = (RND.hash(i, 4) * R.H + time * 900) % R.H; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 5, y + 18); c.stroke(); } }
     if (S.tide > 0){ const a = Math.min(1, S.tide / 3); c.globalAlpha = .22 * a; c.fillStyle = "#3FA3D6"; for (let y = 0; y < 12; y++) for (let x = 0; x < 9; x++) if (S.grid[y][x].path) c.fillRect(R.ox + x * cs, R.oy + y * cs + Math.sin(time * 2 + x) * 2, cs, cs); c.globalAlpha = 1; }
     if (powPick){ c.strokeStyle = "rgba(255,111,149,.9)"; c.lineWidth = 3; c.setLineDash([8, 6]); c.strokeRect(R.ox + 2, R.oy + 2, cs * 9 - 4, cs * 12 - 4); c.setLineDash([]); }
     if (S.heron){ const k = 1 - S.heron.t / 2.5, hx = -cs + k * (R.W + 2 * cs), hy = py(S.heron.y) - cs * 1.4; c.globalAlpha = .9; RND.ell(c, hx, hy, cs * .5, cs * .18, "#E8EEF5"); RND.circ(c, hx + cs * .45, hy - cs * .18, cs * .12, "#E8EEF5");

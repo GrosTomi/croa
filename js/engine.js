@@ -51,7 +51,7 @@ const ENG = (() => {
       grid: [], frogs: [], bugs: [], shots: [], puddles: [], ev: [], uid: 1,
       dew: Math.round((250 + 30 * (bonus.dew || 0) + 15 * (tal.dew || 0)) * (opt.dewMul || 1)), tal,
       pow: { rain: 0, crapo: 0, free: 0 }, powOn: !!opt.powers && !opt.noPow, rainT: 0, freeNext: false, hero: null, heroOn: !!opt.hero && !opt.noHero,
-      closed: new Set((L.changes || []).filter(c => c.k === "open").map(c => c.p)), tide: 0, cave: [], tad: tad0, maxTad: tad0, evt: null, heron: null, oneType: null,
+      closed: new Set((L.changes || []).filter(c => c.k === "open").map(c => c.p)), tide: 0, cave: [], plans: {}, warn: null, tad: tad0, maxTad: tad0, evt: null, heron: null, oneType: null,
       wave: 0, waves: L.waves, queue: [], waveInfo: {}, cleared: 0, state: "play", endless: false, best: 0,
       stats: { powers: 0, kills: 0, fly: 0, armor: 0, boss: 0, leaks: 0, built: 0, sold: 0, upgrades: 0, pathUps: 0, maxTier: 0, early: 0, spent: 0, maxFrogs: 0, types: {}, dewGot: 0, rainette: 0, byType: {}, events: 0 }
     };
@@ -65,6 +65,7 @@ const ENG = (() => {
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++){ const c = S.grid[y][x]; if (c.path || c.block) continue;
       if (pc.some(([px, py]) => Math.max(Math.abs(px - x), Math.abs(py - y)) <= L.reach)) c.build = 1; }
     const last = L.paths[0][L.paths[0].length - 1]; S.nest = { x: last[0], y: last[1] };
+    if (L.permEvt) S.evt = { k: L.permEvt, t: 1e9, max: 1e9 };
     return S;
   }
 
@@ -166,24 +167,44 @@ const ENG = (() => {
         else { S.dew += f.spent; S.frogs.splice(S.frogs.indexOf(f), 1); if (f.hero) S.hero = null; } }
       c.build = 0; c.bonus = null; if (kind === "sink") c.sunk = 1; else c.block = 1; }
     return moved; }
-  function terrain(S, ch, n){
+  // choix (déterministe) des cases touchées par un changement de terrain à la vague n
+  function planOf(S, ch, n){
     const rnd = seeded(S.L.seed * 29 + n * 13 + 5), pick = (arr, k) => { const a = arr.slice(), out = []; while (out.length < k && a.length) out.push(a.splice(Math.floor(rnd() * a.length), 1)[0]); return out; };
     const all = []; for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) all.push([x, y]);
     const nearPath = (x, y, r) => { for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) if (S.grid[yy] && S.grid[yy][xx] && S.grid[yy][xx].path) return true; return false; };
+    if (ch.k === "open") return { cells: pathCells(S.L.paths[ch.p]).slice(0, 4) };
+    if (ch.k === "tide") return { cells: [] };
+    if (ch.k === "sink" || ch.k === "fall"){
+      const gone = pick(all.filter(([x, y]) => S.grid[y][x].build && !S.grid[y][x].bonus), ch.n);
+      const fresh = pick(all.filter(([x, y]) => { const c = S.grid[y][x]; return !c.build && !c.path && !c.block && !c.sunk && nearPath(x, y, ch.k === "fall" ? 1 : 2); }), ch.k === "fall" ? 1 : ch.n);
+      return { cells: gone, fresh }; }
+    if (ch.k === "cavein"){
+      if (n === ch.w){ const P = S.paths[0], cand = []; for (let d = 2; d < P.len - 3; d += 1){ const q = posAt(P, d), x = Math.round(q.x), y = Math.round(q.y); if (y < 1) continue; const c = S.grid[y][x]; if (!c.tun && !c.slow && !cand.some(([a, b]) => a === x && b === y)) cand.push([x, y]); }
+        const st = Math.floor(rnd() * Math.max(1, cand.length - 3)); return { cells: cand.slice(st, st + 3) }; }
+      return { cells: S.cave.slice() }; }
+    return { cells: [] };
+  }
+  const nextTrigger = (ch, n) => { if (ch.k === "tide"){ if (n < ch.w) return ch.w; return n + (ch.every - (n - ch.w) % ch.every || ch.every); }
+    return [ch.w, ch.k === "cavein" ? ch.w2 : null].filter(w => w != null && w > n).sort((a, b) => a - b)[0]; };
+  function terrain(S, ch, n){
+    const key = (S.L.changes || []).indexOf(ch) + "@" + n, plan = S.plans[key] || planOf(S, ch, n); delete S.plans[key];
+    if (S.warn && S.warn.w === n) S.warn = null;
     if (ch.k === "open"){ S.closed.delete(ch.p); S.ev.push({ k: "terrain", t: "open", cells: [] }); return; }
     if (ch.k === "tide"){ S.tide = ch.dur; S.ev.push({ k: "terrain", t: "tide", cells: [] }); return; }
     if (ch.k === "sink" || ch.k === "fall"){
-      const gone = pick(all.filter(([x, y]) => S.grid[y][x].build && !S.grid[y][x].bonus), ch.n);
-      const moved = removeCells(S, gone, ch.k);
-      const fresh = pick(all.filter(([x, y]) => { const c = S.grid[y][x]; return !c.build && !c.path && !c.block && !c.sunk && nearPath(x, y, ch.k === "fall" ? 1 : 2); }), ch.k === "fall" ? 1 : ch.n);
+      const gone = plan.cells.filter(([x, y]) => S.grid[y][x].build), moved = removeCells(S, gone, ch.k), fresh = plan.fresh.filter(([x, y]) => { const c = S.grid[y][x]; return !c.build && !c.path && !c.block && !c.sunk; });
       fresh.forEach(([x, y]) => { S.grid[y][x].build = 1; if (ch.k === "fall") S.grid[y][x].bonus = "range"; });
       S.ev.push({ k: "terrain", t: ch.k, cells: gone, fresh, moved }); return; }
     if (ch.k === "cavein"){
-      if (n === ch.w){ const P = S.paths[0], cand = []; for (let d = 2; d < P.len - 3; d += 1){ const q = posAt(P, d), x = Math.round(q.x), y = Math.round(q.y); if (y < 1) continue; const c = S.grid[y][x]; if (!c.tun && !c.slow && !cand.some(([a, b]) => a === x && b === y)) cand.push([x, y]); }
-        const st = Math.floor(rnd() * Math.max(1, cand.length - 3)), run = cand.slice(st, st + 3); run.forEach(([x, y]) => S.grid[y][x].tun = 1); S.cave = run;
-        S.ev.push({ k: "terrain", t: "cavein", cells: run }); }
+      if (n === ch.w){ plan.cells.forEach(([x, y]) => S.grid[y][x].tun = 1); S.cave = plan.cells; S.ev.push({ k: "terrain", t: "cavein", cells: plan.cells }); }
       else { S.cave.forEach(([x, y]) => S.grid[y][x].tun = 0); const cells = S.cave; S.cave = []; S.ev.push({ k: "terrain", t: "collapse", cells }); }
     }
+  }
+  // annonce 2 vagues avant un changement de terrain
+  function warnTerrain(S, n){
+    for (const ch of S.L.changes || []){ const tw = nextTrigger(ch, n); if (tw !== n + 2) continue;
+      const k = ch.k === "cavein" && tw === ch.w2 ? "collapse" : ch.k, key = S.L.changes.indexOf(ch) + "@" + tw, plan = S.plans[key] = planOf(S, ch, tw);
+      S.warn = { k, w: tw, cells: plan.cells, fresh: plan.fresh || [] }; S.ev.push({ k: "warn", t: k, w: tw }); }
   }
 
   /* ---- vagues ---- */
@@ -207,6 +228,7 @@ const ENG = (() => {
     for (const ch of S.L.changes || []){
       if (ch.k === "tide"){ if (n >= ch.w && (n - ch.w) % ch.every === 0) terrain(S, ch, n); }
       else if (n === ch.w || (ch.k === "cavein" && n === ch.w2)) terrain(S, ch, n); }
+    warnTerrain(S, n);
     S.queue.sort((a, b) => a.at - b.at); S.ev.push({ k: "wave", n });
     return true;
   }
@@ -391,7 +413,7 @@ const ENG = (() => {
       case "goo": case "slam": case "dig": v = st.dmg / st.rate; break; case "chain": v = st.dmg * (st.chain || 1) / st.rate; break; }
     if (st.gliders) v += st.gdmg * st.gliders / .8; return Math.round(v); }
   function startEndless(S){ S.endless = true; S.state = "play"; S.best = S.cleared; }
-  function starsOf(S){ const r = S.tad / S.maxTad; return S.tad <= 0 ? 0 : r >= 1 ? 3 : r >= .5 ? 2 : 1; }
+  function starsOf(S){ const r = S.tad / S.maxTad, st = S.tad <= 0 ? 0 : r >= 1 ? 3 : r >= .5 ? 2 : 1; return S.opt.relaxed ? Math.min(2, st) : st; }
 
   return { COLS, ROWS, create, stats, kill, step, place, unplace, moveHero, power, powCd, dps, costOf, sellRate, canPlace, nextUp, upgrade, sell, launch, canLaunch, earlyBonus, posAt, buildWave, starsOf, startEndless, pathCells, mkPath, seeded };
 })();

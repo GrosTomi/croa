@@ -5,8 +5,8 @@ const META = (() => {
   const blank = () => ({ v: 1, gal: 0, frogs: { rainette: 1, verre: 1, dendrobate: 1, volante: 1 }, ups: { "rainette.c1": 1, "rainette.c2": 1 },   // la Rainette arrive avec ses 2 améliorations classiques bonus: { tad: 0, dew: 0, speed: 0, loot: 0 },
     hats: { none: 1 }, skins: { base: 1 }, equip: {}, stars: {}, best: {}, done: {}, lch: {},
     stats: { kills: 0, flyKills: 0, armorKills: 0, bossKills: 0, wins: 0, waves: 0, endlessWaves: 0, built: 0, upgrades: 0, starsWon: 0, dewTotal: 0, perfects: 0, bestWave: 0, maxTier: 0, playTime: 0, hardWins: 0, dailyPlays: 0, bestStreak: 0, eventsSeen: 0 },
-    ach: {}, daily: null, weekly: null, profile: { name: "Léo", av: "rainette" }, set: { sound: true, music: true, vib: true, lang: "fr", speed: 1 },
-    story: {}, tut: 0, speed3: false, introSeen: 0, album: {}, hardDone: {}, chest: { last: null, streak: 0 }, dailyBest: {}, tal: {}, heat: {}, modes: {} });
+    ach: {}, daily: null, weekly: null, profile: { name: "Léo", av: "rainette" }, set: { sound: true, music: true, vib: true, lang: "fr", speed: 1, lite: false },
+    story: {}, tut: 0, speed3: false, introSeen: 0, album: {}, hardDone: {}, chest: { last: null, streak: 0 }, dailyBest: {}, tal: {}, heat: {}, modes: {}, loss: {}, relaxed: {}, seasonBest: {}, seasonChecked: {}, eventBest: {}, outfit: "scarf" });
   let D = blank();
   function load(){ try{ const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (s && s.v === 1){ const b = blank(); D = { ...b, ...s, stats: { ...b.stats, ...s.stats }, bonus: { ...b.bonus, ...s.bonus }, set: { ...b.set, ...s.set }, profile: { ...b.profile, ...s.profile } }; } }catch(e){} refreshPeriods(); return D; }
   let saving = true;
@@ -43,7 +43,9 @@ const META = (() => {
     if (has("fast")) o.spMul = 1.25; if (has("tough")) o.hpMul = 1.5; if (has("armor")) o.armorAdd = 2; if (has("poor")){ o.dewMul = .6; o.lootMul = .75; }
     if (has("fragile")) o.tad = 10; if (has("fog")) o.rangeMul = .85; if (has("noPath")) o.noPath = true; if (has("noRain")) o.ban = ["rainette"];
     if (has("noPow")) o.noPow = true; if (has("noHero")) o.noHero = true; return o; }
+  function trackHero(S){ const h = S.hero; if (!h) return; D.stats.heroMax = Math.max(D.stats.heroMax || 0, h.hl); D.stats.heroKills = (D.stats.heroKills || 0) + h.kills; }
   function finishChal(i, S, won, mods){
+    trackHero(S);
     const heat = heatOf(mods), prev = D.heat[i] || 0, r = { stars: won ? ENG.starsOf(S) : 0, gal: 0, lines: [], album: addAlbum(S.stats.byType), heat, record: false };
     const st = S.stats; addStats({ kills: st.kills, flyKills: st.fly, armorKills: st.armor, bossKills: st.boss, built: st.built, upgrades: st.upgrades, dewTotal: st.dewGot, waves: Math.min(S.cleared, S.waves) });
     if (won){ D.stats.wins++; D.stats.chalWins = (D.stats.chalWins || 0) + 1; r.gal += 5; r.lines.push(["Victoire", 5]);
@@ -58,6 +60,9 @@ const META = (() => {
     D.stats.eventsSeen += S.stats.events || 0;
     const st = S.stats; addStats({ kills: st.kills, flyKills: st.fly, armorKills: st.armor, bossKills: st.boss, built: st.built, upgrades: st.upgrades, dewTotal: st.dewGot, waves: Math.min(S.cleared, L.waves), endlessWaves: Math.max(0, S.cleared - L.waves) });
     D.stats.maxTier = Math.max(D.stats.maxTier, st.maxTier >= 2 ? 1 : 0);
+    if (!hard && !S.opt.relaxed) D.loss[i] = won ? 0 : (D.loss[i] || 0) + 1;
+    if (won && S.opt.relaxed) D.relaxed[i] = 1;
+    trackHero(S);
     if (won && hard){ r.stars = ENG.starsOf(S); D.stats.wins++; if (!D.hardDone[i]){ D.hardDone[i] = 1; D.stats.hardWins++; r.gal += 40; r.lines.push(["Victoire en difficile", 40]); r.hardFirst = true; } else { r.gal += 8; r.lines.push(["Victoire en difficile", 8]); } }
     else if (won){
       const stars = ENG.starsOf(S); r.stars = stars; const prev = D.stars[i] || 0;
@@ -82,8 +87,12 @@ const META = (() => {
   function dailyInfo(){ const key = dayKey(); let s = 0; for (const ch of "jour" + key) s = (s * 31 + ch.charCodeAt(0)) % 2147483647; const rnd = ENG.seeded(s || 11);
     const maxOpen = Math.max(0, ...Object.keys(D.done).map(Number)) + 1, base = Math.floor(rnd() * Math.min(40, Math.max(3, maxOpen))), rule = DAILY_RULES[Math.floor(rnd() * DAILY_RULES.length)];
     return { key, base, rule, best: D.dailyBest[key] || 0, played: D.dailyBest[key] != null }; }
+  function seasonInfo(){ const key = weekKey(); let s = 0; for (const ch of "saison" + key) s = (s * 31 + ch.charCodeAt(0)) % 2147483647; const rnd = ENG.seeded(s || 13);
+    return { key, board: "S" + key, kind: "season", base: Math.floor(rnd() * 20), rule: SEASON_RULE, best: D.seasonBest[key] || 0, played: D.seasonBest[key] != null }; }
+  function eventInfo(d = new Date()){ const wd = d.getDay(), active = wd === 5 || wd === 6 || wd === 0, key = weekKey(d); let s = 0; for (const ch of "luciole" + key) s = (s * 31 + ch.charCodeAt(0)) % 2147483647; const rnd = ENG.seeded(s || 17);
+    const days = (5 - wd + 7) % 7; return { key, board: "E" + key, kind: "event", active, inDays: days, base: 2 + Math.floor(rnd() * 25), rule: EVENT_RULE, best: D.eventBest[key] || 0, played: D.eventBest[key] != null }; }
   function dailyLevel(info){
-    const B = LEVELS[info.base], L = { ...B, n: "Niveau du jour", waves: 9999, seed: B.seed + 7777, ch: null, boss: null, events: true, daily: 1 };
+    const B = LEVELS[info.base], L = { ...B, n: info.kind === "season" ? "Saison" : info.kind === "event" ? "Nuit des lucioles" : "Niveau du jour", waves: 9999, seed: B.seed + 7777, ch: null, boss: null, events: true, daily: 1 };
     const flyers = ["mouche", "moustique", "papillon", "soldat"], armored = ["scarabee", "porteuse", "coccinelle"];
     if (info.rule.k === "flyers") L.pool = flyers.map((t, i) => ({ t, from: i * 3 + 1, w: 4 - i }));
     if (info.rule.k === "armored") L.pool = [{ t: "scarabee", from: 1, w: 6 }, { t: "fourmi", from: 1, w: 3 }, { t: "coccinelle", from: 4, w: 2 }, { t: "porteuse", from: 6, w: 2 }];
@@ -91,10 +100,26 @@ const META = (() => {
     L.hp = Math.min(B.hp, 1) * .9; L.miniEvery = 10;
     const o = { ...engineOpts() };
     if (info.rule.k === "oneType") o.oneType = true; if (info.rule.k === "noUp") o.noUp = true; if (info.rule.k === "poor"){ o.lootMul = .5; o.dewMul = 2; }
-    if (info.rule.k === "fog") o.rangeMul = .75; if (info.rule.k === "fragile") o.tad = 10;
+    if (info.rule.k === "fog") o.rangeMul = .75;
+    if (info.rule.k === "lucioles"){ L.permEvt = "fireflies"; L.events = false; L.dark = Math.min(L.dark || 1, .85); } if (info.rule.k === "fragile") o.tad = 10;
     return { L, opts: o };
   }
+  function modeFinish(info, S){   // saison et événement
+    const score = S.cleared, isS = info.kind === "season", best = isS ? D.seasonBest : D.eventBest, prev = best[info.key], first = prev == null, r = { score, gal: 0, lines: [], record: score > (prev || 0), album: addAlbum(S.stats.byType) };
+    trackHero(S); addStats({ kills: S.stats.kills, flyKills: S.stats.fly, armorKills: S.stats.armor, bossKills: S.stats.boss, built: S.stats.built, upgrades: S.stats.upgrades, dewTotal: S.stats.dewGot, waves: score });
+    if (first){ r.gal += 15; r.lines.push([isS ? "Première partie de la saison" : "Première nuit des lucioles", 15]); }
+    const gain = Math.max(0, Math.floor(score / 3) - Math.floor((prev || 0) / 3)); if (gain){ r.gal += gain; r.lines.push([`Record : vague ${score}`, gain]); }
+    if (!isS && score >= 20 && !(D.stats.eventTop >= 1)){ D.stats.eventTop = 1; r.gal += 50; r.lines.push(["Vague 20 : Lanterne des lucioles débloquée !", 50]); r.outfit = "lantern"; }
+    best[info.key] = Math.max(prev || 0, score); D.gal += r.gal; save(); return r;
+  }
+  // récompense du top 10 de la saison précédente
+  async function checkSeason(){ const d = new Date(); d.setDate(d.getDate() - 7); const pk = weekKey(d);
+    if (D.seasonBest[pk] == null || D.seasonChecked[pk] || D.stats.seasonTop >= 1) return false;
+    const r = await LB.top("S" + pk); if (r.err) return false; D.seasonChecked[pk] = 1;
+    const won = r.me && r.me.rank && r.me.rank <= 10; if (won) D.stats.seasonTop = 1; save(); return won; }
+  const outfitOk = o => !o.stat || (D.stats[o.stat] || 0) >= o.goal;
   function dailyFinish(info, S){
+    trackHero(S);
     const score = S.cleared, prev = D.dailyBest[info.key], first = prev == null, r = { score, gal: 0, lines: [], record: score > (prev || 0), album: addAlbum(S.stats.byType) };
     addStats({ kills: S.stats.kills, flyKills: S.stats.fly, armorKills: S.stats.armor, bossKills: S.stats.boss, built: S.stats.built, upgrades: S.stats.upgrades, dewTotal: S.stats.dewGot, waves: score, dailyPlays: first ? 1 : 0 });
     if (first){ r.gal += 20; r.lines.push(["Premier essai du jour", 20]); }
@@ -140,5 +165,5 @@ const META = (() => {
   const engineOpts = (i = 99) => ({ bonus: { ...D.bonus }, unlocked: (t, step) => upOwned(t, step), tal: { ...D.tal }, hero: i >= 1, powers: i >= 2, modes: D.modes });
 
   return { load, save, reset, data, levelOpen, worldOpen, totalStars, owned, upOwned, buyFrog, upCost, upPrereq, buyUp, buyBonus, buyHat, buySkin, equip, look,
-    finishLevel, challengeText, talentPoints, talentSpent, buyTalent, resetTalents, heatOf, chalOpts, finishChal, addAlbum, chestState, claimChest, dailyInfo, dailyLevel, dailyFinish, periodList, claimPeriod, achList, claimAch, pendingRewards, engineOpts, addStats };
+    finishLevel, challengeText, seasonInfo, eventInfo, modeFinish, checkSeason, outfitOk, talentPoints, talentSpent, buyTalent, resetTalents, heatOf, chalOpts, finishChal, addAlbum, chestState, claimChest, dailyInfo, dailyLevel, dailyFinish, periodList, claimPeriod, achList, claimAch, pendingRewards, engineOpts, addStats };
 })();

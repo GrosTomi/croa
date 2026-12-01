@@ -15,13 +15,18 @@ Un tower defense mignon et stratégique : des grenouilles mangent des insectes p
 - Terrain qui change en cours de niveau : passages qui s'ouvrent, nénuphars qui coulent, arbres qui tombent, marée, éboulements
 - Défi du marais : modificateurs à cumuler sur un niveau déjà gagné, récompense selon la difficulté
 - Talents permanents (1 point toutes les 3 étoiles) ; fantômes du classement (placement des meilleurs joueurs)
+- Mode détendu après 2 défaites, aide « Comment jouer », annonce du terrain 2 vagues avant, barres de vie et icônes d'état
+- Saison de la semaine (classement, Lauriers pour le top 10), week-end « Nuit des lucioles », 7 tenues pour Léo
+- Option « Graphismes allégés » pour les vieux téléphones ; statistiques anonymes de fin de partie
 - Tutoriel avec une main animée, dégâts et insectes mangés par grenouille, récapitulatif de fin de niveau, annulation d'une pose pendant 3 s
 
 ## Classement en ligne
 
 Le classement utilise le même projet Supabase que Lame. Pour l'activer, ouvre Supabase → *SQL Editor* → *New query*, colle le contenu de `supabase-croa.sql` et clique sur *Run*. Sans cette table, le jeu marche normalement et le classement indique simplement qu'il n'est pas disponible.
 
-Si tu avais déjà lancé le script avant l'ajout des fantômes, relance-le une fois : il ajoute la colonne `build` (le placement des grenouilles) sans rien effacer.
+Si tu avais déjà lancé le script, relance-le une fois : il ajoute sans rien effacer la colonne `build` (placement des grenouilles, pour les fantômes) et la table `croa_events` (statistiques anonymes de fin de partie).
+
+Pour voir où les joueurs bloquent : dans le SQL Editor, lance `select * from croa_level_stats;` (parties, % de victoires, vague moyenne et durée moyenne par niveau).
 
 ## Jouer
 

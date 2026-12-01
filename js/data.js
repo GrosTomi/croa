@@ -1,5 +1,7 @@
 /* ============ Croâ Défense : données du jeu ============ */
 "use strict";
+/* Outils de test (débloquer tout, bac à sable) : à passer à false avant une sortie sur les stores */
+const DEV_TOOLS = true;
 
 /* ---- Grenouilles ----
    tg : cibles  g = sol, a = volants, u = sous terre

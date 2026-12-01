@@ -89,7 +89,7 @@ const META = (() => {
     return { key, base, rule, best: D.dailyBest[key] || 0, played: D.dailyBest[key] != null }; }
   function seasonInfo(){ const key = weekKey(); let s = 0; for (const ch of "saison" + key) s = (s * 31 + ch.charCodeAt(0)) % 2147483647; const rnd = ENG.seeded(s || 13);
     return { key, board: "S" + key, kind: "season", base: Math.floor(rnd() * 20), rule: SEASON_RULE, best: D.seasonBest[key] || 0, played: D.seasonBest[key] != null }; }
-  function eventInfo(d = new Date()){ const wd = d.getDay(), active = wd === 5 || wd === 6 || wd === 0, key = weekKey(d); let s = 0; for (const ch of "luciole" + key) s = (s * 31 + ch.charCodeAt(0)) % 2147483647; const rnd = ENG.seeded(s || 17);
+  function eventInfo(d = new Date()){ const wd = d.getDay(), active = wd === 5 || wd === 6 || wd === 0 || (DEV_TOOLS && !!D.devEvent), key = weekKey(d); let s = 0; for (const ch of "luciole" + key) s = (s * 31 + ch.charCodeAt(0)) % 2147483647; const rnd = ENG.seeded(s || 17);
     const days = (5 - wd + 7) % 7; return { key, board: "E" + key, kind: "event", active, inDays: days, base: 2 + Math.floor(rnd() * 25), rule: EVENT_RULE, best: D.eventBest[key] || 0, played: D.eventBest[key] != null }; }
   function dailyLevel(info){
     const B = LEVELS[info.base], L = { ...B, n: info.kind === "season" ? "Saison" : info.kind === "event" ? "Nuit des lucioles" : "Niveau du jour", waves: 9999, seed: B.seed + 7777, ch: null, boss: null, events: true, daily: 1 };

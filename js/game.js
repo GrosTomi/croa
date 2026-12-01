@@ -26,8 +26,9 @@ const GAME = (() => {
 
   /* ---------- démarrage ---------- */
   function start(i, opts = {}){
-    idx = i; startOpts = opts; adDew = !!opts.adDew; daily = opts.daily || null; chal = opts.chal || null; mode = daily ? (daily.kind || "daily") : chal ? "chal" : opts.hard ? "hard" : opts.relaxed ? "relaxed" : "normal";
+    idx = i; startOpts = opts; adDew = !!opts.adDew; daily = opts.daily || null; chal = opts.chal || null; mode = opts.sandbox ? "sandbox" : daily ? (daily.kind || "daily") : chal ? "chal" : opts.hard ? "hard" : opts.relaxed ? "relaxed" : "normal";
     if (daily){ const dl = META.dailyLevel(daily); LV = dl.L; S = ENG.create(LV, dl.opts); }
+    else if (mode === "sandbox"){ LV = { ...LEVELS[i], waves: 9999, ch: null }; S = ENG.create(LV, { ...META.engineOpts(i), hero: true, powers: true, unlocked: () => true, tad: 99 }); S.dew = 999999; }
     else { LV = LEVELS[i]; S = ENG.create(LV, { ...META.engineOpts(i), ...(chal ? META.chalOpts(chal) : {}), hard: mode === "hard", ...(mode === "relaxed" ? { hpMul: .8, relaxed: true } : {}) }); }
     powPick = heroPick = false; hideUndo(); setHand(null);
     if (adDew) S.dew += 100; tutStep = -1; tutCell = null; slow = 0; flash = 0; pvWave = -1;
@@ -41,8 +42,8 @@ const GAME = (() => {
       if (S.powOn && !D.story.pow_intro){ D.story.pow_intro = 1; META.save(); UI.say(STORY.pow_intro, () => { if (!handMode) setHand("powers"); }); return; } };
     const afterStory = () => { if ((mode === "normal" || mode === "relaxed") && i === 0 && !D.tut) tutorial(0);
       if (mode === "hard") banner("Mode difficile : insectes +60 % de vie", "boss"); if (daily) banner(daily.kind ? daily.rule.n : `Niveau du jour · ${daily.rule.n}`, ""); if (mode === "relaxed") banner("Mode détendu : insectes −20 % de vie, 2 étoiles au plus", "");
-      if (chal) banner(`Défi du marais · ${META.heatOf(chal)} 🔥`, "boss"); intros(); };
-    if (st && st.before && !D.story[st.before]){ D.story[st.before] = 1; META.save(); UI.say(STORY[st.before], afterStory); } else afterStory();
+      if (chal) banner(`Défi du marais · ${META.heatOf(chal)} 🔥`, "boss"); if (mode === "sandbox"){ banner("Bac à sable : rosée illimitée, tout est débloqué", ""); return; } intros(); };
+    if (mode !== "sandbox" && st && st.before && !D.story[st.before]){ D.story[st.before] = 1; META.save(); UI.say(STORY[st.before], afterStory); } else afterStory();
   }
   function quit(){ running = false; cancelAnimationFrame(raf); document.body.classList.remove("ingame"); $("game").classList.remove("on"); closeMenu(); hideUndo(); setHand(null); powPick = heroPick = false; tutStep = -1;
     const tk = $("talk"); if (tk.classList.contains("on")){ tk.classList.remove("on"); tk.onclick = null; } S = null; }
@@ -53,7 +54,7 @@ const GAME = (() => {
     if (S.heroOn){ const b = document.createElement("div"); b.className = "fcard hero"; b.dataset.t = "leo";
       b.innerHTML = `<img src="${RND.frogIcon("leo", 96, { outfit: META.data().outfit })}" alt=""><span class="pr" id="heroLbl">Gratuit</span><i class="xp"><b id="heroXp"></b></i>`;
       b.addEventListener("pointerdown", e => { e.preventDefault(); if (S && S.hero){ openMenu(S.hero); SND.play("click"); } else startDrag("leo", e); }); bar.appendChild(b); }
-    FROG_ORDER.filter(t => META.owned(t) && !(S.opt.ban || []).includes(t)).forEach(t => {
+    FROG_ORDER.filter(t => (mode === "sandbox" || META.owned(t)) && !(S.opt.ban || []).includes(t)).forEach(t => {
       const F = FROGS[t], b = document.createElement("div"); b.className = "fcard"; b.dataset.t = t;
       b.innerHTML = `<img src="${RND.frogIcon(t, 96, { skin: META.look(t).skin, hat: META.look(t).hat })}" alt=""><span class="pr">${ICON.dew}<em>${F.cost}</em></span>`;
       b.addEventListener("pointerdown", e => { e.preventDefault(); startDrag(t, e); });
@@ -128,7 +129,7 @@ const GAME = (() => {
   function openMenu(f){
     if (sel !== f) hudCache._sig = null; sel = f; hideUndo(); if (f.hero){ heroMenu(f); return; } const F = FROGS[f.t], m = $("fmenu"), D = META.data();
     const upBtn = (which) => { const u = ENG.nextUp(S, f, which); if (!u) return "";
-      const locked = !META.upOwned(f.t, u.step), banned = S.opt.noPath && which !== "c", poor = S.dew < u.cost || S.opt.noUp || banned, label = which === "c" ? `Amélioration ${f.lvl + 1}` : `${F[which].n} ${f.tier + 1}/2`;
+      const locked = mode !== "sandbox" && !META.upOwned(f.t, u.step), banned = S.opt.noPath && which !== "c", poor = S.dew < u.cost || S.opt.noUp || banned, label = which === "c" ? `Amélioration ${f.lvl + 1}` : `${F[which].n} ${f.tier + 1}/2`;
       return `<button class="up ${which}${locked || poor ? " off" : ""}" data-w="${which}"><b>${label}</b><small>${u.d}</small><span class="cost">${S.opt.noUp ? "Interdit aujourd'hui" : banned ? "Interdit (défi)" : locked ? "🔒 Boutique" : ICON.dew + fmt(u.cost)}</span></button>`; };
     let ups = "";
     if (f.lvl < 2) ups = upBtn("c");
@@ -144,7 +145,7 @@ const GAME = (() => {
     m.querySelectorAll(".up").forEach(b => b.onclick = () => { const w = b.dataset.w, u = ENG.nextUp(S, f, w);
       if (S.opt.noUp){ UI.toast("Règle du jour : aucune amélioration"); return; }
       if (S.opt.noPath && w !== "c"){ UI.toast("Défi : pas de voie A/B"); return; }
-      if (!META.upOwned(f.t, u.step)){ UI.toast("Débloque cette amélioration dans la boutique avec des galets"); return; }
+      if (mode !== "sandbox" && !META.upOwned(f.t, u.step)){ UI.toast("Débloque cette amélioration dans la boutique avec des galets"); return; }
       if (S.dew < u.cost){ UI.toast("Pas assez de rosée"); return; }
       if (ENG.upgrade(S, f, w)){ SND.play("upgrade"); if (tutStep === 3) tutorial(4); openMenu(f); } });
     $("fmX").onclick = closeMenu; bindModes(m, f);
@@ -189,12 +190,14 @@ const GAME = (() => {
   function pauseMenu(){
     if (!S) return; paused = true; const D = META.data();
     UI.modal(`<h2>Pause</h2><p class="sub">${LV.n}${S.endless ? " · mode sans fin" : ""}</p>
-      <div class="col"><button class="big" id="pResume">Reprendre</button><button id="pRestart">Recommencer</button><button id="pHelp">Comment jouer</button><button id="pQuit">${daily ? "Terminer et enregistrer mon score" : S.endless ? "Terminer le mode sans fin" : "Quitter le niveau"}</button></div>
+      <div class="col"><button class="big" id="pResume">Reprendre</button><button id="pRestart">Recommencer</button><button id="pHelp">Comment jouer</button>${mode === "sandbox" ? `<button id="pClear">Vider le terrain (rendre toutes les grenouilles)</button><button id="pKill">Supprimer les insectes</button>` : ""}<button id="pQuit">${mode === "sandbox" ? "Quitter le bac à sable" : daily ? "Terminer et enregistrer mon score" : S.endless ? "Terminer le mode sans fin" : "Quitter le niveau"}</button></div>
       <div class="toggles"><label><input type="checkbox" id="pSnd" ${D.set.sound ? "checked" : ""}> Sons</label><label><input type="checkbox" id="pMus" ${D.set.music ? "checked" : ""}> Musique</label></div>`);
     $("pResume").onclick = () => { UI.closeModal(); paused = false; };
     $("pRestart").onclick = () => { UI.closeModal(); start(idx, startOpts); };
     $("pHelp").onclick = () => UI.help(() => pauseMenu());
-    $("pQuit").onclick = () => { UI.closeModal(); if (!daily && !S.endless) sendStats(false); if (daily) dailyEnd(); else if (S.endless) endEndless(); else if (chal){ albumToast(META.finishChal(idx, S, false, chal).album); quit(); UI.show("map"); } else { albumToast(META.finishLevel(idx, S, false, mode === "hard").album); quit(); UI.show("map"); } };
+    if ($("pClear")) $("pClear").onclick = () => { S.frogs.slice().forEach(f => { S.grid[f.y][f.x].frog = null; }); S.frogs.length = 0; S.hero = null; hudCache._hl = null; closeMenu(); buildBar(); UI.closeModal(); paused = false; UI.toast("Terrain vidé"); };
+    if ($("pKill")) $("pKill").onclick = () => { S.bugs.forEach(e => { e.dead = true; }); S.queue.length = 0; for (const n in S.waveInfo) S.waveInfo[n].left = 0; UI.closeModal(); paused = false; UI.toast("Insectes supprimés"); };
+    $("pQuit").onclick = () => { UI.closeModal(); if (mode === "sandbox"){ quit(); UI.show("map"); return; } if (!daily && !S.endless) sendStats(false); if (daily) dailyEnd(); else if (S.endless) endEndless(); else if (chal){ albumToast(META.finishChal(idx, S, false, chal).album); quit(); UI.show("map"); } else { albumToast(META.finishLevel(idx, S, false, mode === "hard").album); quit(); UI.show("map"); } };
     $("pSnd").onchange = e => { D.set.sound = e.target.checked; SND.set("sound", D.set.sound); META.save(); };
     $("pMus").onchange = e => { D.set.music = e.target.checked; SND.set("music", D.set.music); META.save(); };
   }
@@ -347,6 +350,7 @@ const GAME = (() => {
     const dt = Math.min(.05, (now - lastT) / 1000); lastT = now; time += dt;
     const blocked = paused || UI.busy();
     if (slow > 0) slow -= dt; const tscale = slow > 0 ? .25 : 1;
+    if (S && mode === "sandbox"){ S.dew = 999999; S.tad = S.maxTad; }
     if (!blocked && S){ acc += dt * speed * tscale; let n = 0; while (acc >= 1 / 60 && n < 10){ ENG.step(S, 1 / 60); acc -= 1 / 60; n++; } if (n >= 10) acc = 0;
       for (const ev of S.ev) handle(ev); S.ev.length = 0; if (tutStep >= 0) tutTick();
       META.data().stats.playTime += dt; }
@@ -439,8 +443,8 @@ const GAME = (() => {
   function updateHud(force){
     if (!S) return; const h = hudCache, set = (id, v) => { if (force || h[id] !== v){ h[id] = v; $(id).innerHTML = v; } };
     set("hTad", `${ICON.tad}<b>${S.tad}</b><small>/${S.maxTad}</small>`);
-    set("hDew", `${ICON.dew}<b>${fmt(S.dew)}</b>`);
-    set("hWave", daily ? `${ICON.wave}<b>${S.wave}</b><small>∞</small>` : S.endless ? `${ICON.wave}<b>${S.wave}</b><small>∞</small>` : `${ICON.wave}<b>${S.wave}</b><small>/${S.waves}</small>`);
+    set("hDew", mode === "sandbox" ? `${ICON.dew}<b>∞</b>` : `${ICON.dew}<b>${fmt(S.dew)}</b>`);
+    set("hWave", daily || mode === "sandbox" ? `${ICON.wave}<b>${S.wave}</b><small>∞</small>` : S.endless ? `${ICON.wave}<b>${S.wave}</b><small>∞</small>` : `${ICON.wave}<b>${S.wave}</b><small>/${S.waves}</small>`);
     set("bSpeed", `×${speed}`);
     const can = ENG.canLaunch(S), bonus = ENG.earlyBonus(S);
     const txt = !can ? (S.wave >= S.waves && !S.endless && !daily ? "Dernière vague !" : "Vague en cours…") : `Lancer la vague ${S.wave + 1}${bonus ? ` <span class="bonus">+${bonus} ${ICON.dew}</span>` : ""}`;

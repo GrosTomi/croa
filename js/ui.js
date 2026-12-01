@@ -125,16 +125,29 @@ const UI = (() => {
       ${(L.changes || []).length ? `<p class="warn">Le terrain change : ${[...new Set(L.changes.map(c => TERRAIN[c.k].d.toLowerCase()))].join(" ; ")}</p>` : ""}
       <div class="chal${D.lch[i] ? " ok" : ""}"><b>${D.lch[i] ? "✓ Défi réussi" : "Défi du niveau · +25 " + ICON.pebble}</b><span>${META.challengeText(L.ch)}</span></div>
       <button class="lbbtn" id="lLb">🏆 Classement du mode sans fin</button>
+      ${DEV_TOOLS ? `<button class="lbbtn" id="lSand">🧪 Bac à sable sur ce terrain</button>` : ""}
       <button class="ad" id="lAd">▶ Pub (test) : +100 ${ICON.dew} au départ</button>
       <div class="col"><button class="big" id="lPlay">Jouer</button><button id="lClose">Retour</button></div>`);
     $("lAd").onclick = () => fakeAd(() => { lvlAd = true; levelCard2(i); });
     $("dN").onclick = () => { lvlHard = false; lvlRelax = false; levelCard(i); };
     if ($("dR")) $("dR").onclick = () => { lvlRelax = !lvlRelax; lvlHard = false; levelCard(i); };
     $("dC").onclick = () => { if (!D.done[i]){ toast("Gagne d'abord le niveau en normal"); return; } chalPicker(i); }; $("dH").onclick = () => { if (!D.done[i]){ toast("Gagne d'abord le niveau en normal"); return; } lvlHard = true; lvlRelax = false; levelCard(i); };
+    if ($("lSand")) $("lSand").onclick = () => { sandLvl = i; closeModal(); document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); GAME.start(i, { sandbox: true }); };
     $("lLb").onclick = () => lbModal("L" + (i + 1), `${L.n} · sans fin`, "vague", () => levelCard(i));
     $("lPlay").onclick = () => play(i); $("lClose").onclick = closeModal;
   }
   function levelCard2(i){ const h = lvlHard; levelCard(i); lvlHard = h; lvlAd = true; $("lAd").outerHTML = `<p class="warn ok">+100 ${ICON.dew} au départ : activé</p>`; }
+  /* ---------- bac à sable (outil de test) ---------- */
+  let sandLvl = 0;
+  function sandboxPicker(back){
+    modal(`<h2>🧪 Bac à sable</h2><p class="sub">Rosée illimitée, toutes les grenouilles et améliorations, têtards infinis. Lance les vagues que tu veux pour tester tes grenouilles. Rien n'est enregistré.</p>
+      <label class="tg sel" style="margin:10px 0"><span>Terrain</span><select id="sbLvl">${LEVELS.map((L, i) => `<option value="${i}"${i === sandLvl ? " selected" : ""}>${L.w + 1}-${L.k + 1} · ${L.n}</option>`).join("")}</select></label>
+      <div class="col"><button class="big" id="sbPlay">Jouer</button><button id="sbBack">Retour</button></div>`);
+    $("sbLvl").onchange = e => sandLvl = +e.target.value;
+    $("sbPlay").onclick = () => { closeModal(); document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); GAME.start(sandLvl, { sandbox: true }); };
+    $("sbBack").onclick = () => { closeModal(); if (back) back(); };
+  }
+
   /* ---------- Défi du marais : choix des modificateurs ---------- */
   let chalSel = {};
   function chalPicker(i){
@@ -360,6 +373,7 @@ const UI = (() => {
       <label class="tg"><span>Graphismes allégés (vieux téléphones)</span><input type="checkbox" id="sLite" ${D.set.lite ? "checked" : ""}><i></i></label>
       <label class="tg sel"><span>Langue</span><select id="sLang"><option value="fr">Français</option><option value="en" disabled>English (bientôt)</option><option value="es" disabled>Español (bientôt)</option></select></label></div>
       <h3>Revoir</h3><div class="col"><button id="sHelp">Comment jouer</button><button id="sIntro">Revoir la cinématique d'introduction</button><button id="sTut">Rejouer le tutoriel au niveau 1</button><button id="sStory">Revoir les dialogues de l'histoire</button></div>
+      ${DEV_TOOLS ? `<h3>Outils de test</h3><div class="col"><button id="dvSand">🧪 Bac à sable (rosée illimitée)</button><button id="dvLevels">Débloquer tous les niveaux et mondes</button><button id="dvFrogs">Débloquer toutes les grenouilles et améliorations</button><button id="dvGal">+1 000 galets</button><button id="dvStars">3 étoiles partout (points de talent)</button><button id="dvEvent">${D.devEvent ? "✓ " : ""}Nuit des lucioles disponible même en semaine</button></div>` : ""}
       <h3>Partie</h3><div class="col"><button class="danger" id="sReset">Recommencer la partie à zéro</button></div><p class="note">Croâ Défense · version web de test</p>`;
     $("sSnd").onchange = e => { D.set.sound = e.target.checked; SND.set("sound", D.set.sound); META.save(); };
     $("sMus").onchange = e => { D.set.music = e.target.checked; SND.set("music", D.set.music); META.save(); };
@@ -369,6 +383,14 @@ const UI = (() => {
     $("sHelp").onclick = () => help(closeModal);
     $("sTut").onclick = () => { D.tut = 0; delete D.story.w0_intro; META.save(); toast("Le tutoriel reviendra au niveau 1"); };
     $("sStory").onclick = () => { D.story = {}; META.save(); toast("Les dialogues réapparaîtront"); };
+    if (DEV_TOOLS){
+      $("dvSand").onclick = () => sandboxPicker(() => show("settings"));
+      $("dvLevels").onclick = () => { for (let i = 0; i < LEVELS.length; i++) D.done[i] = 1; D.tut = 1; META.save(); toast("Les 40 niveaux et les 4 mondes sont débloqués"); };
+      $("dvFrogs").onclick = () => { FROG_ORDER.forEach(t => { D.frogs[t] = 1; ["c1", "c2", "A1", "A2", "B1", "B2"].forEach(st => D.ups[t + "." + st] = 1); }); META.save(); toast("Toutes les grenouilles et améliorations débloquées"); };
+      $("dvGal").onclick = () => { D.gal += 1000; META.save(); refreshTop(); toast("+1 000 galets"); };
+      $("dvStars").onclick = () => { for (let i = 0; i < LEVELS.length; i++){ D.done[i] = 1; D.stars[i] = 3; } META.save(); toast(`3 étoiles partout : ${META.talentPoints()} points de talent`); };
+      $("dvEvent").onclick = () => { D.devEvent = !D.devEvent; META.save(); renderSettings(); toast(D.devEvent ? "Nuit des lucioles ouverte tous les jours" : "Nuit des lucioles : week-end seulement"); };
+    }
     $("sReset").onclick = () => confirmBox("Tout recommencer ?", "Galets, étoiles, grenouilles et améliorations seront effacés. Impossible de revenir en arrière.", "Tout effacer", () => { META.reset(); location.reload(); });
   }
 

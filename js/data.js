@@ -8,6 +8,9 @@
 const UPC = { c1: .6, c2: .9, t1: 1.3, t2: 2.2 };
 const GAL_UP = { c1: 15, c2: 30, t1: 50, t2: 90 };     // galets pour débloquer une amélioration
 const FROGS = {
+  leo: { n: "Léo", role: "Le héros", d: "Toi ! Gratuit, un seul par niveau. Gagne de l'expérience en mangeant des insectes et peut sauter d'un nénuphar à l'autre.",
+    col: "#62D85C", dark: "#2E9E45", belly: "#E4FAC8", cost: 0, gal: 0, tg: "ga", atk: "tongue", size: 1.08, hero: 1,
+    dmg: 9, rate: .7, range: 2.3, lv: [] },
   rainette: { n: "Rainette", role: "La polyvalente", d: "Langue rapide, petits dégâts, pas chère. Faible contre les blindés.",
     col: "#5BD46A", dark: "#2E9E45", belly: "#DDF8C0", cost: 100, gal: 0, tg: "ga", atk: "tongue",
     dmg: 6, rate: .6, range: 2.2,
@@ -187,6 +190,7 @@ const SYN = {
   tresor:     { loot: .15, d: "Porte-bonheur : les insectes mangés par les voisines donnent +15 % de rosée" },
   ouaouaron:  { boss: .15, d: "Gros appétit : les voisines font +15 % de dégâts aux chefs" },
   buffle:     { dmg: .05, rate: .05, d: "Encouragement : les voisines +5 % de dégâts et de vitesse" },
+  leo:        { dmg: .10, d: "Courage : les voisines de Léo font +10 % de dégâts" },
   pelobate:   { under: 1, d: "Galeries : les voisines qui visent le sol touchent aussi sous terre" }
 };
 
@@ -232,3 +236,55 @@ const DAILY_RULES = [
   { k: "noUp", n: "Sans amélioration", d: "Aucune amélioration possible pendant le niveau." },
   { k: "armored", n: "Carapaces", d: "Surtout des insectes blindés." }
 ];
+
+/* ---- Héros : Léo ---- niveau 1 à 10, expérience gagnée pendant le niveau */
+const HERO = { max: 10, need: l => 6 + 7 * l, moveCd: 6,
+  perks: { 4: "Touche 2 insectes à la fois", 7: "+50 % de dégâts aux chefs", 10: "Touche 3 insectes à la fois" } };
+
+/* ---- Pouvoirs actifs ---- */
+const POWERS = {
+  rain:  { n: "Grosse averse", ic: "🌧️", cd: 50, dur: 6, d: "Ralentit fortement tous les insectes au sol pendant 6 s" },
+  crapo: { n: "Langue de Grand-Crapo", ic: "👅", cd: 40, d: "Touche une zone : gros dégâts à tous les insectes dedans" },
+  free:  { n: "Nénuphar express", ic: "🪷", cd: 75, d: "La prochaine grenouille posée est gratuite" }
+};
+const POWER_ORDER = ["rain", "crapo", "free"];
+
+/* ---- Terrain qui change pendant le niveau ---- */
+const TERRAIN = {
+  open:   { n: "Nouveau passage", d: "Un passage s'ouvre en cours de niveau" },
+  sink:   { n: "Nénuphars qui coulent", d: "Des nénuphars coulent, d'autres apparaissent" },
+  fall:   { n: "Arbre qui tombe", d: "Un arbre tombe : des cases disparaissent, une case bonus apparaît" },
+  tide:   { n: "Marée", d: "Régulièrement, la marée ralentit les insectes au sol mais réduit la portée" },
+  cavein: { n: "Éboulements", d: "Des éboulements créent et bouchent des tunnels" }
+};
+
+/* ---- Mode « Défi du marais » : modificateurs cumulables ---- */
+const MODS = [
+  { id: "fast",   n: "Insectes rapides", d: "+25 % de vitesse", heat: 2 },
+  { id: "tough",  n: "Insectes coriaces", d: "+50 % de vie", heat: 3 },
+  { id: "armor",  n: "Carapaces", d: "+2 de blindage pour tous", heat: 2 },
+  { id: "poor",   n: "Rosée rare", d: "Départ −40 %, butin −25 %", heat: 2 },
+  { id: "fragile",n: "Nid fragile", d: "Seulement 10 têtards", heat: 3 },
+  { id: "fog",    n: "Brouillard", d: "Portée −15 %", heat: 2 },
+  { id: "noPath", n: "Sans voies", d: "Pas d'améliorations de voie A/B", heat: 3 },
+  { id: "noRain", n: "Sans Rainette", d: "La Rainette est interdite", heat: 1 },
+  { id: "noPow",  n: "Sans pouvoirs", d: "Pas de pouvoirs actifs", heat: 1 },
+  { id: "noHero", n: "Sans Léo", d: "Le héros reste au village", heat: 1 }
+];
+
+/* ---- Talents : 1 point toutes les 3 étoiles, 3 rangs par talent ---- */
+const TALENTS = [
+  { id: "rainette", n: "Langue vive", d: "Rainette : attaque +5 % plus vite", ic: "rainette" },
+  { id: "verre", n: "Bave épaisse", d: "Grenouille de verre : ralentit +6 %", ic: "verre" },
+  { id: "dendrobate", n: "Venin concentré", d: "Dendrobate : poison +7 %", ic: "dendrobate" },
+  { id: "volante", n: "Ailes légères", d: "Grenouille volante : portée +5 %", ic: "volante" },
+  { id: "tresor", n: "Flair du trésor", d: "Grenouille trésor : revenu et chance +10 %", ic: "tresor" },
+  { id: "ouaouaron", n: "Gros appétit", d: "Ouaouaron : dégâts +7 %", ic: "ouaouaron" },
+  { id: "buffle", n: "Coup de reins", d: "Crapaud-buffle : dégâts +7 %", ic: "buffle" },
+  { id: "pelobate", n: "Griffes de fouisseur", d: "Pélobate : dégâts +7 %", ic: "pelobate" },
+  { id: "dew", n: "Rosée du matin", d: "+15 rosée au départ", ic: "💧" },
+  { id: "hero", n: "Entraînement", d: "Léo gagne +20 % d'expérience", ic: "leo" },
+  { id: "pow", n: "Esprit du marais", d: "Pouvoirs : recharge −8 %", ic: "✨" },
+  { id: "sell", n: "Bon commerce", d: "Revente +5 % (70 % → 85 %)", ic: "🪙" }
+];
+const TALENT_MAX = 3;

@@ -5,7 +5,10 @@ const GAME = (() => {
   const cv = $("cv"), c = cv.getContext("2d");
   let S = null, LV = null, idx = 0, R = null, bgc = null, running = false, paused = false, speed = 1, raf = 0, lastT = 0, acc = 0;
   let sel = null, leapPick = false, drag = null, fx = [], shake = 0, nestFlash = 0, time = 0, endlessSnap = null, adDew = false, tutStep = -1, tutCell = null, hudCache = {};
-  let mode = "normal", startOpts = {}, daily = null, slow = 0, flash = 0, pvWave = -1;
+  let mode = "normal", startOpts = {}, daily = null, slow = 0, flash = 0, pvWave = -1, chal = null;
+  let powPick = false, heroPick = false, undoF = null, undoT = 0, handMode = null, handT0 = 0;
+  const MODES = { first: "Premier", last: "Dernier", strong: "Plus fort", near: "Plus proche", air: "Volants d'abord" };
+  const heroName = () => META.data().profile.name || "Léo";
   const isBig = t => BUGS[t].boss || BUGS[t].mini;
   const fmt = n => Math.floor(n).toLocaleString("fr-FR");
 
@@ -23,48 +26,74 @@ const GAME = (() => {
 
   /* ---------- démarrage ---------- */
   function start(i, opts = {}){
-    idx = i; startOpts = opts; adDew = !!opts.adDew; daily = opts.daily || null; mode = daily ? "daily" : opts.hard ? "hard" : "normal";
+    idx = i; startOpts = opts; adDew = !!opts.adDew; daily = opts.daily || null; chal = opts.chal || null; mode = daily ? "daily" : chal ? "chal" : opts.hard ? "hard" : "normal";
     if (daily){ const dl = META.dailyLevel(daily); LV = dl.L; S = ENG.create(LV, dl.opts); }
-    else { LV = LEVELS[i]; S = ENG.create(LV, { ...META.engineOpts(), hard: mode === "hard" }); }
+    else { LV = LEVELS[i]; S = ENG.create(LV, { ...META.engineOpts(i), ...(chal ? META.chalOpts(chal) : {}), hard: mode === "hard" }); }
+    powPick = heroPick = false; hideUndo(); setHand(null);
     if (adDew) S.dew += 100; tutStep = -1; tutCell = null; slow = 0; flash = 0; pvWave = -1;
     const Dset = META.data().set; sel = null; leapPick = false; drag = null; fx = []; paused = false; speed = Math.min(Dset.speed || 1, META.data().speed3 ? 3 : 2); endlessSnap = null; hudCache = {};
     document.body.classList.add("ingame"); $("game").classList.add("on");
     buildBar(); layout(); closeMenu(); updateHud(true);
     SND.music(LV.w); running = true; lastT = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
     const D = META.data(), st = mode === "normal" ? LEVEL_STORY[i] : null;
+    const intros = () => {   // présentation du héros puis des pouvoirs, une seule fois
+      if (S.heroOn && !D.story.hero_intro){ D.story.hero_intro = 1; META.save(); UI.say(STORY.hero_intro, () => { setHand("hero"); intros(); }); return; }
+      if (S.powOn && !D.story.pow_intro){ D.story.pow_intro = 1; META.save(); UI.say(STORY.pow_intro, () => { if (!handMode) setHand("powers"); }); return; } };
     const afterStory = () => { if (mode === "normal" && i === 0 && !D.tut) tutorial(0);
-      if (mode === "hard") banner("Mode difficile : insectes +60 % de vie", "boss"); if (daily) banner(`Niveau du jour · ${daily.rule.n}`, ""); };
+      if (mode === "hard") banner("Mode difficile : insectes +60 % de vie", "boss"); if (daily) banner(`Niveau du jour · ${daily.rule.n}`, "");
+      if (chal) banner(`Défi du marais · ${META.heatOf(chal)} 🔥`, "boss"); intros(); };
     if (st && st.before && !D.story[st.before]){ D.story[st.before] = 1; META.save(); UI.say(STORY[st.before], afterStory); } else afterStory();
   }
-  function quit(){ running = false; cancelAnimationFrame(raf); document.body.classList.remove("ingame"); $("game").classList.remove("on"); closeMenu(); S = null; }
+  function quit(){ running = false; cancelAnimationFrame(raf); document.body.classList.remove("ingame"); $("game").classList.remove("on"); closeMenu(); hideUndo(); setHand(null); powPick = heroPick = false; tutStep = -1;
+    const tk = $("talk"); if (tk.classList.contains("on")){ tk.classList.remove("on"); tk.onclick = null; } S = null; }
 
   /* ---------- barre des grenouilles ---------- */
   function buildBar(){
     const bar = $("bar"); bar.innerHTML = "";
-    FROG_ORDER.filter(t => META.owned(t)).forEach(t => {
+    if (S.heroOn){ const b = document.createElement("div"); b.className = "fcard hero"; b.dataset.t = "leo";
+      b.innerHTML = `<img src="${RND.frogIcon("leo", 96)}" alt=""><span class="pr" id="heroLbl">Gratuit</span><i class="xp"><b id="heroXp"></b></i>`;
+      b.addEventListener("pointerdown", e => { e.preventDefault(); if (S && S.hero){ openMenu(S.hero); SND.play("click"); } else startDrag("leo", e); }); bar.appendChild(b); }
+    FROG_ORDER.filter(t => META.owned(t) && !(S.opt.ban || []).includes(t)).forEach(t => {
       const F = FROGS[t], b = document.createElement("div"); b.className = "fcard"; b.dataset.t = t;
-      b.innerHTML = `<img src="${RND.frogIcon(t, 96, { skin: META.look(t).skin, hat: META.look(t).hat })}" alt=""><span class="pr">${ICON.dew}${F.cost}</span>`;
+      b.innerHTML = `<img src="${RND.frogIcon(t, 96, { skin: META.look(t).skin, hat: META.look(t).hat })}" alt=""><span class="pr">${ICON.dew}<em>${F.cost}</em></span>`;
       b.addEventListener("pointerdown", e => { e.preventDefault(); startDrag(t, e); });
       bar.appendChild(b);
     });
+    // pouvoirs
+    const pw = $("powers"); pw.innerHTML = "";
+    if (S.powOn) POWER_ORDER.forEach(k => { const P = POWERS[k], b = document.createElement("button"); b.className = "pw"; b.dataset.k = k; b.setAttribute("aria-label", P.n);
+      b.innerHTML = `<span>${P.ic}</span><i class="cd"></i><i class="cdt"></i>`; b.onclick = () => usePower(k); pw.appendChild(b); });
   }
+  function usePower(k){
+    if (!S || S.state !== "play") return; const P = POWERS[k];
+    if (S.pow[k] > 0){ UI.toast(`${P.n} : encore ${Math.ceil(S.pow[k])} s`); return; }
+    if (handMode === "powers") setHand(null);
+    if (k === "crapo"){ powPick = !powPick; heroPick = false; closeMenu(); if (powPick) UI.toast("Touche la carte là où Grand-Crapo doit frapper"); return; }
+    if (k === "free" && S.freeNext){ UI.toast("Ta prochaine grenouille est déjà gratuite"); return; }
+    if (ENG.power(S, k)){ UI.toast(`${P.ic} ${P.n} !`); } }
   function startDrag(t, e){
     if (!S || S.state !== "play") return; closeMenu();
-    if (S.opt.oneType && S.oneType && S.oneType !== t){ UI.toast(`Règle du jour : seulement des ${FROGS[S.oneType].n}`); SND.play("click"); return; }
-    if (S.dew < FROGS[t].cost){ UI.toast(`Pas assez de rosée (${FROGS[t].cost})`); SND.play("click"); return; }
+    if (FROGS[t].hero && S.hero) return;
+    if (!FROGS[t].hero && S.opt.oneType && S.oneType && S.oneType !== t){ UI.toast(`Règle du jour : seulement des ${FROGS[S.oneType].n}`); SND.play("click"); return; }
+    if (S.dew < ENG.costOf(S, t)){ UI.toast(`Pas assez de rosée (${ENG.costOf(S, t)})`); SND.play("click"); return; }
+    powPick = heroPick = false; hideUndo();
     drag = { t, x: e.clientX, y: e.clientY, cell: null };
     const g = $("ghost"); g.innerHTML = `<img src="${RND.frogIcon(t, 128, { skin: META.look(t).skin, hat: META.look(t).hat })}" alt="">`; g.classList.add("on"); moveDrag(e);
   }
   function moveDrag(e){ if (!drag) return; drag.x = e.clientX; drag.y = e.clientY; const g = $("ghost"); g.style.transform = `translate(${e.clientX - 40}px, ${e.clientY - 70}px)`;
     const cl = cellAt(e.clientX, e.clientY - R.cs * .6); drag.cell = ENG.canPlace(S, cl.x, cl.y) ? cl : null; }
   function endDrag(){ if (!drag) return; const d = drag; drag = null; $("ghost").classList.remove("on");
-    if (d.cell){ const f = ENG.place(S, d.t, d.cell.x, d.cell.y); if (f){ SND.play("place"); vib(15); if (tutStep === 0) tutorial(1); } } }
+    if (d.cell){ const f = ENG.place(S, d.t, d.cell.x, d.cell.y); if (f){ SND.play("place"); vib(15); if (tutStep === 0) tutorial(1);
+        if (f.hero){ if (handMode === "hero") setHand(null); UI.toast(`${heroName()} entre en jeu !`); } else showUndo(f); } } }
   addEventListener("pointermove", e => { if (drag) moveDrag(e); });
   addEventListener("pointerup", () => endDrag()); addEventListener("pointercancel", () => { drag = null; $("ghost").classList.remove("on"); });
 
   /* ---------- toucher la carte ---------- */
   cv.addEventListener("pointerdown", e => {
     if (!S || drag) return; const cl = cellAt(e.clientX, e.clientY);
+    if (powPick){ const lx = (e.clientX - R.ox) / R.cs - .5, ly = (e.clientY - R.oy) / R.cs - .5; powPick = false;
+      if (lx < -1 || ly < -1 || lx > 9 || ly > 12){ UI.toast("Vise sur la carte"); return; } if (ENG.power(S, "crapo", lx, ly)) UI.toast("👅 Langue de Grand-Crapo !"); return; }
+    if (heroPick){ heroPick = false; if (ENG.moveHero(S, cl.x, cl.y)){ SND.play("place"); vib(15); } else UI.toast("Choisis un nénuphar libre"); return; }
     if (leapPick && sel){ const st = ENG.stats(S, sel), lx = (e.clientX - R.ox) / R.cs - .5, ly = (e.clientY - R.oy) / R.cs - .5;
       if (Math.hypot(lx - sel.x, ly - sel.y) <= st.leap){ sel.leap = [lx, ly]; UI.toast("Zone de saut choisie"); } else UI.toast("Trop loin pour sauter");
       leapPick = false; openMenu(sel); return; }
@@ -73,41 +102,81 @@ const GAME = (() => {
   });
 
   /* ---------- menu d'une grenouille ---------- */
+  function modeChips(f, st){ const F = FROGS[f.t]; if (F.atk === "none" || (F.atk === "slam" && !st.leap)) return "";
+    const ks = Object.keys(MODES).filter(k => k !== "air" || (st.tg.includes("a") && st.tg.includes("g")));
+    return `<div class="modes"><small>Cible :</small>${ks.map(k => `<button class="md${f.mode === k ? " on" : ""}" data-m="${k}">${MODES[k]}</button>`).join("")}</div>`; }
+  function infoLine(f, st){ if (FROGS[f.t].atk === "none") return `<div class="finfo">Rapporte <b>${fmt(st.income || 0)}</b> rosée par vague${st.luck ? ` · +${Math.round(st.luck * 100)} % de rosée autour d'elle` : ""}</div>`;
+    return `<div class="finfo">≈ <b>${fmt(ENG.dps(S, f))}</b> dégâts/s · <b>${fmt(f.kills)}</b> mangé${f.kills > 1 ? "s" : ""} · <b>${fmt(f.dmg)}</b> dégâts au total</div>`; }
+  function bindModes(m, f){ m.querySelectorAll(".md").forEach(b => b.onclick = () => { f.mode = b.dataset.m; META.data().modes[f.t] = f.mode; META.save(); SND.play("click"); openMenu(f); }); }
+  function heroMenu(f){
+    const m = $("fmenu"), st = ENG.stats(S, f), need = HERO.need(f.hl), pct = f.hl >= HERO.max ? 100 : Math.round(f.xp / need * 100);
+    m.innerHTML = `<div class="fmh"><img src="${RND.frogIcon("leo", 64)}" alt=""><div><b>${heroName()}</b><small>Héros · niveau ${f.hl}${f.hl >= HERO.max ? " (max)" : ""}</small></div><button class="x" id="fmX">✕</button></div>
+      <div class="xpbar"><i style="width:${pct}%"></i></div><small id="fmXp">${f.hl >= HERO.max ? "Niveau maximum atteint" : `${Math.floor(f.xp)} / ${need} expérience · chaque insecte mangé en rapporte`}</small>
+      <div class="perks">${Object.entries(HERO.perks).map(([l, d]) => `<span class="${f.hl >= +l ? "" : "no"}">${f.hl >= +l ? "✓" : "🔒"} Niveau ${l} : ${d}</span>`).join("")}</div>
+      ${modeChips(f, st)}${infoLine(f, st)}${synInfo(f)}
+      <div class="frow"><button class="sm" id="fmHop">${f.mv > 0 ? `Sauter (${Math.ceil(f.mv)} s)` : "Sauter ailleurs"}</button></div>`;
+    m.classList.add("on"); placeMenu(); bindModes(m, f); $("fmX").onclick = closeMenu;
+    $("fmHop").onclick = () => { if (f.mv > 0){ UI.toast(`Encore ${Math.ceil(f.mv)} s avant de sauter`); return; } heroPick = true; powPick = false; m.classList.remove("on"); UI.toast("Touche un nénuphar libre"); };
+  }
   function openMenu(f){
-    if (sel !== f) hudCache._sig = null; sel = f; const F = FROGS[f.t], m = $("fmenu"), D = META.data();
+    if (sel !== f) hudCache._sig = null; sel = f; hideUndo(); if (f.hero){ heroMenu(f); return; } const F = FROGS[f.t], m = $("fmenu"), D = META.data();
     const upBtn = (which) => { const u = ENG.nextUp(S, f, which); if (!u) return "";
-      const locked = !META.upOwned(f.t, u.step), poor = S.dew < u.cost || S.opt.noUp, label = which === "c" ? `Amélioration ${f.lvl + 1}` : `${F[which].n} ${f.tier + 1}/2`;
-      return `<button class="up ${which}${locked || poor ? " off" : ""}" data-w="${which}"><b>${label}</b><small>${u.d}</small><span class="cost">${S.opt.noUp ? "Interdit aujourd'hui" : locked ? "🔒 Boutique" : ICON.dew + fmt(u.cost)}</span></button>`; };
+      const locked = !META.upOwned(f.t, u.step), banned = S.opt.noPath && which !== "c", poor = S.dew < u.cost || S.opt.noUp || banned, label = which === "c" ? `Amélioration ${f.lvl + 1}` : `${F[which].n} ${f.tier + 1}/2`;
+      return `<button class="up ${which}${locked || poor ? " off" : ""}" data-w="${which}"><b>${label}</b><small>${u.d}</small><span class="cost">${S.opt.noUp ? "Interdit aujourd'hui" : banned ? "Interdit (défi)" : locked ? "🔒 Boutique" : ICON.dew + fmt(u.cost)}</span></button>`; };
     let ups = "";
     if (f.lvl < 2) ups = upBtn("c");
     else if (!f.path) ups = `<div class="choose">Choisis une voie :</div>` + upBtn("A") + upBtn("B");
     else ups = f.tier < 2 ? upBtn(f.path) : `<div class="max">★ Niveau maximum ★</div>`;
-    const modes = { first: "Premier", last: "Dernier", strong: "Plus fort" };
     const st = ENG.stats(S, f);
     m.innerHTML = `<div class="fmh"><img src="${RND.frogIcon(f.t, 64, META.look(f.t))}" alt=""><div><b>${F.n}</b><small>${f.path ? F[f.path].n + " · " : ""}niveau ${f.lvl + f.tier + 1}</small></div><button class="x" id="fmX">✕</button></div>
       ${ups}
+      ${modeChips(f, st)}${infoLine(f, st)}
       ${synInfo(f)}
-      <div class="frow">${F.atk !== "none" && F.atk !== "slam" ? `<button class="sm" id="fmMode">Cible : ${modes[f.mode]}</button>` : ""}${st.leap ? `<button class="sm" id="fmLeap">Choisir la zone</button>` : ""}<button class="sm sell" id="fmSell">Vendre ${ICON.dew}${fmt(Math.round(f.spent * .7))}</button></div>`;
+      <div class="frow">${st.leap ? `<button class="sm" id="fmLeap">Choisir la zone</button>` : ""}<button class="sm sell" id="fmSell">Vendre ${ICON.dew}${fmt(Math.round(f.spent * ENG.sellRate(S)))}</button></div>`;
     m.classList.add("on"); placeMenu();
     m.querySelectorAll(".up").forEach(b => b.onclick = () => { const w = b.dataset.w, u = ENG.nextUp(S, f, w);
       if (S.opt.noUp){ UI.toast("Règle du jour : aucune amélioration"); return; }
+      if (S.opt.noPath && w !== "c"){ UI.toast("Défi : pas de voie A/B"); return; }
       if (!META.upOwned(f.t, u.step)){ UI.toast("Débloque cette amélioration dans la boutique avec des galets"); return; }
       if (S.dew < u.cost){ UI.toast("Pas assez de rosée"); return; }
       if (ENG.upgrade(S, f, w)){ SND.play("upgrade"); if (tutStep === 3) tutorial(4); openMenu(f); } });
-    $("fmX").onclick = closeMenu;
-    if ($("fmMode")) $("fmMode").onclick = () => { const k = Object.keys(modes); f.mode = k[(k.indexOf(f.mode) + 1) % 3]; openMenu(f); };
+    $("fmX").onclick = closeMenu; bindModes(m, f);
     if ($("fmLeap")) $("fmLeap").onclick = () => { leapPick = true; m.classList.remove("on"); UI.toast("Touche la zone où il doit sauter"); };
     $("fmSell").onclick = () => { ENG.sell(S, f); SND.play("coin"); closeMenu(); };
   }
   function synInfo(f){ const st = ENG.stats(S, f), got = [...new Set(st.syn)].map(t => SYN[t].d.split(" : ")[0]);
+    if (!SYN[f.t]) return "";
     return `<div class="syn"><b>Synergie</b> · ${SYN[f.t].d}${got.length ? `<br><b>Reçoit</b> · ${got.join(", ")}` : "<br>Pose des grenouilles juste à côté pour profiter des synergies."}</div>`; }
   function placeMenu(){ if (!sel) return; const m = $("fmenu"), h = m.offsetHeight, w = m.offsetWidth, y = py(sel.y), x = px(sel.x);
     let top = y - R.cs * .8 - h; if (top < 70) top = y + R.cs * .8; top = Math.min(top, innerHeight - h - 160);
     m.style.top = Math.max(60, top) + "px"; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2)) + "px"; }
   function closeMenu(){ sel = null; leapPick = false; $("fmenu").classList.remove("on"); }
+  /* ---------- annuler la dernière pose (3 s) ---------- */
+  function showUndo(f){ undoF = f; undoT = 3; const b = $("undo"); b.classList.add("on"); placeUndo(); }
+  function placeUndo(){ if (!undoF) return; const b = $("undo"); b.style.left = Math.max(8, Math.min(innerWidth - b.offsetWidth - 8, px(undoF.x) - b.offsetWidth / 2)) + "px"; b.style.top = Math.max(60, py(undoF.y) - R.cs * 1.25 - 20) + "px"; }
+  function hideUndo(){ undoF = null; $("undo").classList.remove("on"); }
+  $("undo").onclick = () => { if (undoF && S && ENG.unplace(S, undoF)){ SND.play("coin"); UI.toast("Pose annulée, rosée rendue"); } hideUndo(); };
+  /* ---------- main du tutoriel ---------- */
+  function setHand(m){ handMode = m; handT0 = time; if (!m) $("tutHand").classList.remove("on"); }
+  function rectC(el){ const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+  function bestCell(){ let best = null; for (let y = 0; y < 12; y++) for (let x = 0; x < 9; x++){ if (!ENG.canPlace(S, x, y)) continue; let sc = 0; S.paths.forEach(p => { for (let d = 0; d < p.len; d += .5){ const q = ENG.posAt(p, d); if (Math.hypot(q.x - x, q.y - y) <= 2.2) sc++; } }); if (!best || sc > best.sc) best = { x, y, sc }; } return best; }
+  function updHand(){
+    if (handMode === "hero" && S && S.hero) setHand(null);
+    const el = $("tutHand"); if (!handMode || UI.busy() || !S){ el.classList.remove("on"); return; }
+    let from = null, to = null; const k = ((time - handT0) % 1.8) / 1.8;
+    if (handMode === "place" || handMode === "hero"){ const card = document.querySelector(`.fcard[data-t="${handMode === "hero" ? "leo" : "rainette"}"]`), cell = handMode === "place" ? tutCell : (hudCache._hc || (hudCache._hc = bestCell()));
+      if (!card || !cell){ el.classList.remove("on"); return; } from = rectC(card); to = { x: px(cell.x), y: py(cell.y) }; }
+    else if (handMode === "launch") from = to = rectC($("bLaunch"));
+    else if (handMode === "powers"){ const p = $("powers"); if (!p.children.length || time - handT0 > 6){ setHand(null); return; } from = to = rectC(p); }
+    else if (handMode === "upgrade"){ const btn = $("fmenu").classList.contains("on") && $("fmenu").querySelector(".up.c:not(.off)");
+      if (btn) from = to = rectC(btn); else { const f = S.frogs.find(o => { const u = ENG.nextUp(S, o, "c"); return u && S.dew >= u.cost; }); if (!f){ el.classList.remove("on"); return; } from = to = { x: px(f.x), y: py(f.y) }; } }
+    if (!from) return;
+    const m = from === to ? 0 : Math.min(1, Math.max(0, (k - .15) / .6)), e = m * m * (3 - 2 * m), x = from.x + (to.x - from.x) * e, y = from.y + (to.y - from.y) * e + (from === to ? Math.sin(time * 7) * 6 : 0);
+    el.style.opacity = from === to ? 1 : k > .85 ? (1 - k) / .15 : 1; el.style.transform = `translate(${x - 14}px, ${y - 4}px) scale(${from !== to && k < .15 ? .9 : 1})`; el.classList.add("on");
+  }
 
   /* ---------- boutons ---------- */
-  $("bLaunch").onclick = () => { if (!S) return; if (ENG.launch(S)){ SND.play("wave"); if (tutStep === 1) tutorial(2); announce(); } };
+  $("bLaunch").onclick = () => { if (!S) return; if (ENG.launch(S)){ SND.play("wave"); if (handMode === "launch") setHand(null); if (tutStep === 1) tutorial(2); announce(); } };
   $("bSpeed").onclick = () => { const D = META.data(), max = D.speed3 ? 3 : 2; speed = speed >= max ? 1 : speed + 1; D.set.speed = speed; META.save(); updateHud(true); SND.play("click"); };
   $("bPause").onclick = () => pauseMenu();
   function pauseMenu(){
@@ -117,7 +186,7 @@ const GAME = (() => {
       <div class="toggles"><label><input type="checkbox" id="pSnd" ${D.set.sound ? "checked" : ""}> Sons</label><label><input type="checkbox" id="pMus" ${D.set.music ? "checked" : ""}> Musique</label></div>`);
     $("pResume").onclick = () => { UI.closeModal(); paused = false; };
     $("pRestart").onclick = () => { UI.closeModal(); start(idx, startOpts); };
-    $("pQuit").onclick = () => { UI.closeModal(); if (daily) dailyEnd(); else if (S.endless) endEndless(); else { albumToast(META.finishLevel(idx, S, false, mode === "hard").album); quit(); UI.show("map"); } };
+    $("pQuit").onclick = () => { UI.closeModal(); if (daily) dailyEnd(); else if (S.endless) endEndless(); else if (chal){ albumToast(META.finishChal(idx, S, false, chal).album); quit(); UI.show("map"); } else { albumToast(META.finishLevel(idx, S, false, mode === "hard").album); quit(); UI.show("map"); } };
     $("pSnd").onchange = e => { D.set.sound = e.target.checked; SND.set("sound", D.set.sound); META.save(); };
     $("pMus").onchange = e => { D.set.music = e.target.checked; SND.set("music", D.set.music); META.save(); };
   }
@@ -136,12 +205,13 @@ const GAME = (() => {
     tutStep = step; const D = META.data();
     if (step === 0){ // meilleure case pour la première Rainette
       let best = null; for (let y = 0; y < 12; y++) for (let x = 0; x < 9; x++){ if (!ENG.canPlace(S, x, y)) continue; let sc = 0; S.paths.forEach(p => { for (let d = 0; d < p.len; d += .5){ const q = ENG.posAt(p, d); if (Math.hypot(q.x - x, q.y - y) <= 2.2) sc++; } }); if (!best || sc > best.sc) best = { x, y, sc }; }
-      tutCell = best; UI.say(STORY.tut_place); }
-    if (step === 1){ tutCell = null; UI.say(STORY.tut_launch); }
+      tutCell = best; UI.say(STORY.tut_place); setHand("place"); }
+    if (step === 1){ tutCell = null; UI.say(STORY.tut_launch); setHand("launch"); }
     if (step === 2){ /* attend la première rosée */ }
-    if (step === 3) UI.say(STORY.tut_upgrade);
+    if (step === 3){ UI.say(STORY.tut_upgrade); setHand("upgrade"); }
+    if (step === 4) setHand(null);
     if (step === 4){ /* attend la vague 5 */ }
-    if (step === 5){ UI.say(STORY.tut_early); }
+    if (step === 5){ UI.say(STORY.tut_early); setHand("launch"); }
     if (step === 6){ UI.say(STORY.tut_mini); D.tut = 1; META.save(); tutStep = 7; }
   }
   function tutTick(){
@@ -152,7 +222,8 @@ const GAME = (() => {
 
   /* ---------- fin de niveau ---------- */
   function onWin(){
-    SND.play("win"); const r = META.finishLevel(idx, S, true, mode === "hard"); albumToast(r.album); endlessSnap = { ...S.stats, types: { ...S.stats.types }, byType: { ...S.stats.byType } };
+    SND.play("win"); if (chal){ const r = META.finishChal(idx, S, true, chal); albumToast(r.album); endScreen(true, r); return; }
+    const r = META.finishLevel(idx, S, true, mode === "hard"); albumToast(r.album); endlessSnap = { ...S.stats, types: { ...S.stats.types }, byType: { ...S.stats.byType } };
     const st = mode === "normal" ? LEVEL_STORY[idx] : null, D = META.data();
     const show = () => endScreen(true, r);
     if (st && st.after && !D.story[st.after]){ D.story[st.after] = 1; META.save(); UI.say(STORY[st.after], show); } else show();
@@ -160,12 +231,13 @@ const GAME = (() => {
   function endScreen(won, r){
     paused = true; const stars = r.stars;
     const lines = r.lines.map(([t, g]) => `<div class="gl"><span>${t}</span><b>+${g} ${ICON.pebble}</b></div>`).join("") || `<div class="gl"><span>Aucun galet cette fois</span></div>`;
-    UI.modal(`<h2>${won ? (mode === "hard" ? "Victoire en difficile ! 👑" : "Victoire !") : "Le nid est envahi…"}</h2>
+    UI.modal(`<h2>${won ? (chal ? `Défi réussi ! ${r.heat} 🔥` : mode === "hard" ? "Victoire en difficile ! 👑" : "Victoire !") : "Le nid est envahi…"}</h2>
       ${won ? `<div class="stars">${[1, 2, 3].map(k => `<span class="st${k <= stars ? " on" : ""}" style="animation-delay:${k * .35}s">★</span>`).join("")}</div><p class="sub">${S.tad} têtard${S.tad > 1 ? "s" : ""} sur ${S.maxTad} sauvés</p>`
         : `<p class="sub">Tu as tenu ${S.cleared} vague${S.cleared > 1 ? "s" : ""} sur ${S.waves}.</p>`}
+      ${recap()}
       <div class="gains">${lines}<div class="gl tot"><span>Total</span><b>+${r.gal} ${ICON.pebble}</b></div></div>
       ${r.gal ? `<button class="ad" id="eAd">▶ Regarder une pub (test) : galets ×2</button>` : ""}
-      <div class="col">${won ? `<button class="big" id="eEndless">Continuer en mode sans fin</button>` : `<button class="big" id="eRetry">Réessayer</button>`}
+      <div class="col">${won && !chal ? `<button class="big" id="eEndless">Continuer en mode sans fin</button>` : !won ? `<button class="big" id="eRetry">Réessayer</button>` : ""}
       ${won ? `<button id="eRetry">Rejouer</button>` : ""}<button id="eMap">Carte</button></div>`);
     if (won) setTimeout(() => { for (let k = 1; k <= stars; k++) setTimeout(() => SND.play("star"), k * 350); }, 50);
     if ($("eAd")) $("eAd").onclick = () => { UI.fakeAd(() => { META.data().gal += r.gal; META.save(); UI.toast(`+${r.gal} galets en plus !`); $("eAd").remove(); UI.refreshTop(); }); };
@@ -174,15 +246,19 @@ const GAME = (() => {
     $("eMap").onclick = () => { UI.closeModal(); quit(); UI.show("map"); };
     UI.refreshTop();
   }
+  /* les 3 grenouilles qui ont fait le plus de dégâts */
+  function recap(){ const top = S.frogs.filter(f => f.dmg > 0).sort((a, b) => b.dmg - a.dmg).slice(0, 3); if (!top.length) return "";
+    return `<p class="sub" style="margin-bottom:0">Tes meilleures grenouilles</p><div class="recap">${top.map((f, k) => `<div class="${k ? "" : "mvp"}"><img src="${RND.frogIcon(f.t, 92, f.hero ? {} : META.look(f.t))}" alt=""><b>${k ? "" : "★ "}${f.hero ? heroName() : FROGS[f.t].n}</b>${fmt(f.dmg)} dégâts<br>${fmt(f.kills)} mangés</div>`).join("")}</div>`; }
+  const buildOf = () => S.frogs.map(f => [f.t, f.x, f.y, f.hero ? f.hl : f.lvl, f.path ? f.path + f.tier : ""]);
   function endEndless(){
     const D = META.data(), L = LV, snap = endlessSnap || S.stats, st = S.stats;
     META.addStats({ kills: st.kills - snap.kills, flyKills: st.fly - snap.fly, armorKills: st.armor - snap.armor, bossKills: st.boss - snap.boss, built: st.built - snap.built, upgrades: st.upgrades - snap.upgrades, dewTotal: st.dewGot - snap.dewGot, waves: 0, endlessWaves: Math.max(0, S.cleared - L.waves) });
     const by = {}; for (const t in st.byType) { const v = st.byType[t] - ((snap.byType || {})[t] || 0); if (v > 0) by[t] = v; } albumToast(META.addAlbum(by));
     const n = Math.max(0, S.cleared - L.waves), g = n * (L.boss ? 2 : 1), rec = Math.max(D.best[idx] || 0, S.cleared), isRec = S.cleared > (D.best[idx] || 0);
-    if (isRec) LB.push("L" + (idx + 1), D.profile.name, S.cleared);
+    if (isRec) LB.push("L" + (idx + 1), D.profile.name, S.cleared, buildOf());
     D.best[idx] = rec; D.stats.bestWave = Math.max(D.stats.bestWave, S.cleared); D.gal += g; META.save();
     paused = true;
-    UI.modal(`<h2>Fin du mode sans fin</h2><p class="sub">Vague ${S.cleared} atteinte${isRec ? " · nouveau record !" : ` · record : ${rec}`}</p>
+    UI.modal(`<h2>Fin du mode sans fin</h2><p class="sub">Vague ${S.cleared} atteinte${isRec ? " · nouveau record !" : ` · record : ${rec}`}</p>${recap()}
       <div class="gains"><div class="gl"><span>${n} vague${n > 1 ? "s" : ""} en plus</span><b>+${g} ${ICON.pebble}</b></div></div>
       ${g ? `<button class="ad" id="eAd">▶ Regarder une pub (test) : galets ×2</button>` : ""}
       <button class="lbbtn" id="eLb">🏆 Classement du mode sans fin</button>
@@ -196,10 +272,10 @@ const GAME = (() => {
 
   function albumToast(list){ if (list && list.length) setTimeout(() => UI.toast(`📖 Nouveau dans l'album : ${list.map(t => BUGS[t].n).join(", ")}`), 900); }
   function dailyEnd(){
-    paused = true; const D = META.data(), r = META.dailyFinish(daily, S); albumToast(r.album); LB.push("D" + daily.key, D.profile.name, r.score);
+    paused = true; const D = META.data(), r = META.dailyFinish(daily, S); albumToast(r.album); LB.push("D" + daily.key, D.profile.name, r.score, buildOf());
     const lines = r.lines.map(([t, g]) => `<div class="gl"><span>${t}</span><b>+${g} ${ICON.pebble}</b></div>`).join("") || `<div class="gl"><span>Pas de nouveau record aujourd'hui</span></div>`;
     UI.modal(`<h2>Niveau du jour</h2><p class="sub">Tu as tenu <b>${r.score}</b> vague${r.score > 1 ? "s" : ""}${r.record ? " · record du jour !" : ""}</p>
-      <div class="gains">${lines}</div>${r.gal ? `<button class="ad" id="eAd">▶ Regarder une pub (test) : galets ×2</button>` : ""}
+      ${recap()}<div class="gains">${lines}</div>${r.gal ? `<button class="ad" id="eAd">▶ Regarder une pub (test) : galets ×2</button>` : ""}
       <button class="lbbtn" id="eLb">🏆 Classement du jour</button>
       <div class="col"><button class="big" id="eRetry">Réessayer</button><button id="eMap">Accueil</button></div>`);
     if ($("eAd")) $("eAd").onclick = () => UI.fakeAd(() => { D.gal += r.gal; META.save(); UI.toast(`+${r.gal} galets en plus !`); $("eAd").remove(); UI.refreshTop(); });
@@ -230,12 +306,26 @@ const GAME = (() => {
       case "event": { const E = EVENTS[ev.e]; banner(`${E.n} · ${E.d}`, ""); SND.play("event"); break; }
       case "heron": fx.push({ k: "heronhit", y: ev.y, t: 0, d: .6 }); SND.play("heron"); shake = .2; break;
       case "web": fx.push({ k: "zap", x: ev.x, y: ev.y, x2: ev.f.x, y2: ev.f.y, t: 0, d: .4, col: "#FFFFFF" }); SND.play("web"); break;
-      case "place": ev.f.born = time; break;
+      case "place": ev.f.born = time; hudCache._hc = null; break;
+      case "unplace": if (sel === ev.f) closeMenu(); break;
+      case "heromove": ev.f.hop = { from: ev.from, t: time }; if (sel === ev.f) closeMenu(); break;
+      case "herolvl": { const l = ev.f.hl, pk = HERO.perks[l]; banner(`${heroName()} passe au niveau ${l} !${pk ? " " + pk : ""}`, ""); SND.play("star");
+        for (let i = 0; i < 12; i++) fx.push({ k: "part", star: 1, x: ev.f.x, y: ev.f.y, vx: (Math.random() - .5) * 3, vy: -Math.random() * 3, t: 0, d: .8, col: "#FFD84D" }); if (sel === ev.f) hudCache._sig = null; break; }
+      case "power": SND.play(ev.p === "rain" ? "event" : ev.p === "free" ? "coin" : "click"); break;
+      case "crapo": fx.push({ k: "crapo", x: ev.x, y: ev.y, r: ev.r, t: 0, d: .55 }); shake = .3; vib(30); SND.play("gulp"); break;
+      case "terrain": terrainFx(ev); break;
       case "wave": pvWave = -1; break;
       case "won": setTimeout(onWin, 500); break;
-      case "lost": setTimeout(() => { SND.play("lose"); if (daily) dailyEnd(); else if (S.endless) endEndless(); else { const r = META.finishLevel(idx, S, false, mode === "hard"); albumToast(r.album); endScreen(false, r); } }, 500); break;
+      case "lost": setTimeout(() => { SND.play("lose"); if (daily) dailyEnd(); else if (S.endless) endEndless(); else if (chal){ const r = META.finishChal(idx, S, false, chal); albumToast(r.album); endScreen(false, r); } else { const r = META.finishLevel(idx, S, false, mode === "hard"); albumToast(r.album); endScreen(false, r); } }, 500); break;
     }
   }
+
+  const TER_MSG = { open: "Un nouveau passage s'ouvre ! Les insectes arrivent aussi par là", sink: "Des nénuphars coulent ! D'autres remontent à la surface", fall: "Un arbre tombe ! Des cases disparaissent, une case bonus de portée apparaît",
+    tide: "La marée monte : insectes au sol ralentis, portée −10 %", cavein: "Éboulement : un tunnel se creuse sous le chemin", collapse: "Le tunnel s'effondre : les insectes repassent en surface" };
+  function terrainFx(ev){ banner(TER_MSG[ev.t], ev.t === "open" ? "boss" : ""); SND.play("event"); if (ev.t !== "tide"){ bgc = RND.background(S, LV, WORLDS[LV.w].theme, R); shake = Math.max(shake, .25); hudCache._hc = null; }
+    (ev.cells || []).forEach(([x, y]) => { for (let i = 0; i < 8; i++) fx.push({ k: "part", x, y, vx: (Math.random() - .5) * 2.5, vy: -Math.random() * 2.5, t: 0, d: .7, col: ev.t === "sink" ? "#BFF3FF" : "#8A6236" }); });
+    (ev.fresh || []).forEach(([x, y]) => fx.push({ k: "ring", x, y, r: .5, t: 0, d: .8, col: "#FFE14D" }));
+    (ev.moved || []).forEach(m => { m.f.hop = { from: m.from, t: time }; }); if (sel && !S.frogs.includes(sel)) closeMenu(); }
 
   /* ---------- boucle ---------- */
   function loop(now){
@@ -265,6 +355,7 @@ const GAME = (() => {
     if (drag){ for (let y = 0; y < 12; y++) for (let x = 0; x < 9; x++) if (ENG.canPlace(S, x, y)){ c.globalAlpha = .35 + .15 * Math.sin(time * 6); RND.circ(c, px(x), py(y), cs * .4, "#FFFFFF"); c.globalAlpha = 1; }
       if (drag.cell){ const F = FROGS[drag.t], r = F.range * (S.grid[drag.cell.y][drag.cell.x].bonus === "range" ? 1.2 : LV.dark); rangeCircle(px(drag.cell.x), py(drag.cell.y), r * cs, true);
         RND.frog(c, drag.t, px(drag.cell.x), py(drag.cell.y), cs * .9, { time, ...META.look(drag.t) }); } }
+    if (heroPick){ for (let y = 0; y < 12; y++) for (let x = 0; x < 9; x++) if (ENG.canPlace(S, x, y)){ c.globalAlpha = .35 + .15 * Math.sin(time * 6); RND.circ(c, px(x), py(y), cs * .4, "#FFD84D"); c.globalAlpha = 1; } }
     if (tutCell && tutStep === 0){ c.strokeStyle = "#FFE14D"; c.lineWidth = 4; c.beginPath(); c.arc(px(tutCell.x), py(tutCell.y), cs * (.45 + .08 * Math.sin(time * 6)), 0, 7); c.stroke(); }
     if (sel){ const st = ENG.stats(S, sel); rangeCircle(px(sel.x), py(sel.y), st.range * cs, false);
       if (st.leap){ c.setLineDash([6, 6]); rangeCircle(px(sel.x), py(sel.y), st.leap * cs, false, "rgba(232,195,138,.9)"); c.setLineDash([]); if (sel.leap){ c.strokeStyle = "#E8C38A"; c.lineWidth = 3; c.beginPath(); c.arc(px(sel.leap[0]), py(sel.leap[1]), 1.35 * cs, 0, 7); c.stroke(); } } }
@@ -274,8 +365,13 @@ const GAME = (() => {
     const synFocus = sel ? { x: sel.x, y: sel.y, f: sel } : drag && drag.cell ? { x: drag.cell.x, y: drag.cell.y } : null;
     if (synFocus){ c.setLineDash([4, 5]); c.strokeStyle = "#FFE14D"; c.lineWidth = 3; for (const o of synOf(synFocus.x, synFocus.y, synFocus.f)){ c.beginPath(); c.moveTo(px(synFocus.x), py(synFocus.y)); c.lineTo(px(o.x), py(o.y)); c.stroke();
         c.fillStyle = "#FFE14D"; c.font = `${cs * .3}px sans-serif`; c.textAlign = "center"; c.fillText("✦", (px(o.x) + px(synFocus.x)) / 2, (py(o.y) + py(synFocus.y)) / 2 + cs * .1); } c.setLineDash([]); }
-    for (const f of frogs){ let hy = 0, hs = 1; if (f.born != null){ const k = (time - f.born) / .45; if (k < 1){ hy = -Math.sin(k * Math.PI) * cs * .7; hs = .7 + .3 * k; } else f.born = null; }
-      RND.frog(c, f.t, px(f.x), py(f.y) + hy, cs * .9 * hs, { time, ph: f.id, anim: f.anim, face: f.face, lvl: f.lvl, tier: f.tier, path: f.path, ...META.look(f.t) });
+    for (const f of frogs){ let hy = 0, hs = 1, hx = 0; if (f.born != null){ const k = (time - f.born) / .45; if (k < 1){ hy = -Math.sin(k * Math.PI) * cs * .7; hs = .7 + .3 * k; } else f.born = null; }
+      if (f.hop){ const k = (time - f.hop.t) / .5; if (k < 1){ hx = (f.hop.from[0] - f.x) * cs * (1 - k); hy = (f.hop.from[1] - f.y) * cs * (1 - k) - Math.sin(k * Math.PI) * cs * .9; } else f.hop = null; }
+      RND.frog(c, f.t, px(f.x) + hx, py(f.y) + hy, cs * .9 * hs, { time, ph: f.id, anim: f.anim, face: f.face, lvl: f.hero ? null : f.lvl, tier: f.tier, path: f.path, ...(f.hero ? {} : META.look(f.t)) });
+      if (f.hero){ const bx = px(f.x) + hx + cs * .34, by = py(f.y) + hy - cs * .34; RND.circ(c, bx, by, cs * .17, "#FF9A3D"); c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.arc(bx, by, cs * .17, 0, 7); c.stroke();
+        c.fillStyle = "#fff"; c.font = `700 ${cs * .2}px Fredoka, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(f.hl, bx, by + 1); c.textBaseline = "alphabetic";
+        if (f.hl < HERO.max){ c.strokeStyle = "rgba(43,33,64,.25)"; c.lineWidth = 3; c.beginPath(); c.arc(px(f.x) + hx, py(f.y) + hy + cs * .43, cs * .22, Math.PI * .15, Math.PI * .85); c.stroke();
+          c.strokeStyle = "#FF9A3D"; c.beginPath(); c.arc(px(f.x) + hx, py(f.y) + hy + cs * .43, cs * .22, Math.PI * .85 - Math.PI * .7 * f.xp / HERO.need(f.hl), Math.PI * .85); c.stroke(); } }
       if (f.web > 0){ const x = px(f.x), y = py(f.y); c.strokeStyle = "rgba(255,255,255,.85)"; c.lineWidth = 1.5; for (let k = 0; k < 8; k++){ const a = k / 8 * 6.283; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * cs * .5, y + Math.sin(a) * cs * .5); c.stroke(); }
         for (let r = 1; r <= 3; r++){ c.beginPath(); for (let k = 0; k <= 8; k++){ const a = k / 8 * 6.283, rr = cs * .16 * r; k ? c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : c.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.stroke(); } }
       for (const g of f.gl){ RND.frog(c, "volante", px(g.x), py(g.y), cs * .42, { time, face: Math.cos(g.a) > 0 ? -1 : 1 }); } }
@@ -293,12 +389,19 @@ const GAME = (() => {
       if (k === "night"){ c.fillStyle = `rgba(20,16,50,${.35 * a})`; c.fillRect(0, 0, R.W, R.H); }
       if (k === "wind"){ c.strokeStyle = `rgba(255,255,255,${.45 * a})`; c.lineWidth = 2; for (let i = 0; i < 14; i++){ const y = RND.hash(i, 5) * R.H, x = (RND.hash(i, 6) * R.W + time * 400) % (R.W + 120) - 60; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 30, y - 6, x + 60, y); c.stroke(); } }
       if (k === "fireflies") for (let i = 0; i < 26; i++){ const x = R.ox + (RND.hash(i, 7) * 9 + Math.sin(time + i) * .3) * cs, y = R.oy + (RND.hash(i, 8) * 12 + Math.cos(time * .8 + i) * .3) * cs; c.globalAlpha = a * (.5 + .5 * Math.sin(time * 4 + i)); RND.circ(c, x, y, cs * .08, "#FFF58A"); RND.circ(c, x, y, cs * .03, "#FFFFFF"); c.globalAlpha = 1; } }
+    if (S.rainT > 0){ const a = Math.min(1, S.rainT / 1.5, (POWERS.rain.dur - S.rainT) / .5 + .2); c.fillStyle = `rgba(60,90,140,${.18 * a})`; c.fillRect(0, 0, R.W, R.H); c.strokeStyle = `rgba(210,235,255,${.7 * a})`; c.lineWidth = 2;
+      for (let i = 0; i < 120; i++){ const x = (RND.hash(i, 3) * R.W + time * 60) % R.W, y = (RND.hash(i, 4) * R.H + time * 900) % R.H; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 5, y + 18); c.stroke(); } }
+    if (S.tide > 0){ const a = Math.min(1, S.tide / 3); c.globalAlpha = .22 * a; c.fillStyle = "#3FA3D6"; for (let y = 0; y < 12; y++) for (let x = 0; x < 9; x++) if (S.grid[y][x].path) c.fillRect(R.ox + x * cs, R.oy + y * cs + Math.sin(time * 2 + x) * 2, cs, cs); c.globalAlpha = 1; }
+    if (powPick){ c.strokeStyle = "rgba(255,111,149,.9)"; c.lineWidth = 3; c.setLineDash([8, 6]); c.strokeRect(R.ox + 2, R.oy + 2, cs * 9 - 4, cs * 12 - 4); c.setLineDash([]); }
     if (S.heron){ const k = 1 - S.heron.t / 2.5, hx = -cs + k * (R.W + 2 * cs), hy = py(S.heron.y) - cs * 1.4; c.globalAlpha = .9; RND.ell(c, hx, hy, cs * .5, cs * .18, "#E8EEF5"); RND.circ(c, hx + cs * .45, hy - cs * .18, cs * .12, "#E8EEF5");
       c.fillStyle = "#F2A33A"; c.beginPath(); c.moveTo(hx + cs * .55, hy - cs * .2); c.lineTo(hx + cs * .9, hy - cs * .15); c.lineTo(hx + cs * .55, hy - cs * .12); c.fill(); RND.ell(c, hx - cs * .1, hy - cs * .1, cs * .45, cs * .12, "#C9D3DE", Math.sin(time * 10) * .4);
       c.globalAlpha = .25 + .15 * Math.sin(time * 10); c.fillStyle = "#FFFFFF"; c.fillRect(R.ox, py(S.heron.y) - cs * .5, cs * 9, cs); c.globalAlpha = 1; }
     // effets
     for (let i = fx.length - 1; i >= 0; i--){ const e = fx[i]; e.t += dt || 0; const k = e.t / e.d; if (k >= 1){ fx.splice(i, 1); continue; }
       if (e.k === "part"){ e.x += e.vx * (dt || 0); e.y += e.vy * (dt || 0); e.vy += 4 * (dt || 0); c.globalAlpha = 1 - k; if (e.star){ c.fillStyle = e.col; c.font = `${cs * .28}px sans-serif`; c.textAlign = "center"; c.fillText("★", px(e.x), py(e.y)); } else RND.circ(c, px(e.x), py(e.y), cs * .05, e.col); c.globalAlpha = 1; }
+      else if (e.k === "crapo"){ const tx = px(e.x), ty = py(e.y), bx = R.W / 2, by = R.H + cs, kk = 1 - Math.abs(k * 2 - 1);
+        c.strokeStyle = "#FF6F95"; c.lineWidth = cs * .45; c.lineCap = "round"; c.beginPath(); c.moveTo(bx, by); c.quadraticCurveTo(bx + (tx - bx) * .3, ty + (by - ty) * .4, bx + (tx - bx) * kk, by + (ty - by) * kk); c.stroke();
+        RND.circ(c, bx + (tx - bx) * kk, by + (ty - by) * kk, cs * .32, "#FF8FB0"); if (k > .4){ c.globalAlpha = 1 - k; c.strokeStyle = "#FF6F95"; c.lineWidth = 5; c.beginPath(); c.arc(tx, ty, e.r * cs * (.5 + k * .6), 0, 7); c.stroke(); c.globalAlpha = 1; } }
       else if (e.k === "heronhit"){ c.globalAlpha = 1 - k; c.fillStyle = "#FFFFFF"; c.fillRect(R.ox, py(e.y) - cs * .45, cs * 9, cs * .9); c.globalAlpha = 1; }
       else if (e.k === "txt"){ c.globalAlpha = 1 - k * k; c.fillStyle = e.col; c.font = `700 ${e.big ? cs * .4 : cs * .3}px Fredoka, sans-serif`; c.textAlign = "center"; c.strokeStyle = "rgba(43,33,64,.8)"; c.lineWidth = 3; const yy = py(e.y) - k * cs * .6; c.strokeText(e.s, px(e.x), yy); c.fillText(e.s, px(e.x), yy); c.globalAlpha = 1; }
       else if (e.k === "ring"){ c.globalAlpha = 1 - k; c.strokeStyle = e.col; c.lineWidth = 4; c.beginPath(); c.arc(px(e.x), py(e.y), Math.max(1, e.r * cs * (.4 + k * .6)), 0, 7); c.stroke(); c.globalAlpha = 1; }
@@ -323,14 +426,24 @@ const GAME = (() => {
     set("bLaunch", txt);
     if (pvWave !== S.wave){ pvWave = S.wave; const n = S.wave + 1, pv = $("preview");
       if (!daily && !S.endless && n > S.waves){ pv.innerHTML = ""; } else { const w = ENG.buildWave(LV, n), cnt = {}; w.list.forEach(e => cnt[e.t] = (cnt[e.t] || 0) + 1);
-        pv.innerHTML = `<span class="lbl">Vague ${n} :</span>` + Object.entries(cnt).sort((a, b) => isBig(b[0]) - isBig(a[0])).slice(0, 5).map(([t, k]) => `<span class="pv${isBig(t) ? " boss" : ""}"><img src="${bugIco(t)}" alt="">${isBig(t) ? (BUGS[t].boss ? "CHEF" : "×" + k) : "×" + k}</span>`).join(""); } } $("bLaunch").classList.toggle("off", !can);
+        pv.innerHTML = `<span class="lbl">Vague ${n} :</span>` + Object.entries(cnt).sort((a, b) => isBig(b[0]) - isBig(a[0])).slice(0, S.powOn ? 3 : 5).map(([t, k]) => `<span class="pv${isBig(t) ? " boss" : ""}"><img src="${bugIco(t)}" alt="">${isBig(t) ? (BUGS[t].boss ? "CHEF" : "×" + k) : "×" + k}</span>`).join(""); } } $("bLaunch").classList.toggle("off", !can);
     $("bLaunch").classList.toggle("pulse", can && (tutStep === 1));
-    document.querySelectorAll(".fcard").forEach(b => { const poor = S.dew < FROGS[b.dataset.t].cost || (S.opt.oneType && S.oneType && S.oneType !== b.dataset.t); if (b._poor !== poor){ b._poor = poor; b.classList.toggle("poor", poor); } b.classList.toggle("pulse", tutStep === 0 && b.dataset.t === "rainette"); });
+    document.querySelectorAll(".fcard").forEach(b => { const t = b.dataset.t; if (t === "leo") return; const cost = ENG.costOf(S, t), poor = S.dew < cost || (S.opt.oneType && S.oneType && S.oneType !== t); if (b._poor !== poor){ b._poor = poor; b.classList.toggle("poor", poor); }
+      if (b._cost !== cost){ b._cost = cost; b.querySelector("em").textContent = cost || "0"; b.classList.toggle("free", !cost); } b.classList.toggle("pulse", tutStep === 0 && t === "rainette"); });
+    if (S.heroOn && $("heroLbl")){ const f = S.hero, lbl = f ? `Niv. ${f.hl}` : "Gratuit"; if (h._hl !== lbl){ h._hl = lbl; $("heroLbl").textContent = lbl; } $("heroXp").style.width = f ? (f.hl >= HERO.max ? 100 : f.xp / HERO.need(f.hl) * 100) + "%" : "0"; }
+    if (S.powOn) document.querySelectorAll(".pw").forEach(b => { const k = b.dataset.k, cd = S.pow[k], p = cd > 0 ? cd / ENG.powCd(S, k) : 0, key = Math.ceil(cd) + (powPick && k === "crapo" ? "a" : "") + (k === "free" && S.freeNext ? "f" : "");
+      if (b._k !== key){ b._k = key; b.querySelector(".cd").style.setProperty("--p", p); b.querySelector(".cdt").textContent = cd > 0 ? Math.ceil(cd) : ""; b.classList.toggle("ready", !(cd > 0) && !(k === "free" && S.freeNext)); b.classList.toggle("armed", (powPick && k === "crapo") || (k === "free" && S.freeNext)); }
+      else if (cd > 0) b.querySelector(".cd").style.setProperty("--p", p); });
+    if (undoF){ undoT -= 1 / 60; if (undoT <= 0 || !S.frogs.includes(undoF) || undoF.lvl) hideUndo(); }
+    updHand();
     if (sel && $("fmenu").classList.contains("on") && Math.floor(time * 4) !== h._mt){ h._mt = Math.floor(time * 4);   // redessine seulement si un bouton devient payable ou non
-      const sig = ["c", "A", "B"].map(w => { const u = ENG.nextUp(S, sel, w); return u ? (S.dew >= u.cost ? 1 : 0) : "-"; }).join("") + sel.lvl + sel.tier;
-      if (h._sig !== sig){ h._sig = sig; openMenu(sel); } }
+      const sig = sel.hero ? `h${sel.hl}.${sel.mv > 0}` : ["c", "A", "B"].map(w => { const u = ENG.nextUp(S, sel, w); return u ? (S.dew >= u.cost ? 1 : 0) : "-"; }).join("") + sel.lvl + sel.tier;
+      if (h._sig !== sig){ h._sig = sig; openMenu(sel); }
+      else { const m = $("fmenu"), st = ENG.stats(S, sel), fi = m.querySelector(".finfo"); if (fi){ const t = infoLine(sel, st).replace(/^<div class="finfo">|<\/div>$/g, ""); if (fi.innerHTML !== t) fi.innerHTML = t; }   // mise à jour sans tout redessiner
+        if (sel.hero){ const need = HERO.need(sel.hl), bar = m.querySelector(".xpbar i"), xt = $("fmXp"), hop = $("fmHop"); if (bar) bar.style.width = (sel.hl >= HERO.max ? 100 : Math.round(sel.xp / need * 100)) + "%";
+          if (xt && sel.hl < HERO.max) xt.textContent = `${Math.floor(sel.xp)} / ${need} expérience · chaque insecte mangé en rapporte`; if (hop && sel.mv > 0) hop.textContent = `Sauter (${Math.ceil(sel.mv)} s)`; } } }
   }
-  addEventListener("resize", () => { if (S){ layout(); placeMenu(); } });
+  addEventListener("resize", () => { if (S){ layout(); placeMenu(); placeUndo(); } });
   document.addEventListener("visibilitychange", () => { if (document.hidden && S && S.state === "play" && !paused && !UI.busy()) pauseMenu(); });
 
   return { start, quit, layout, cellPx: (x, y) => ({ x: px(x), y: py(y), cs: R.cs }), setSpeed: v => { speed = v; }, get S(){ return S; }, get running(){ return running; } };

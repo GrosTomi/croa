@@ -160,5 +160,18 @@ LEVELS.forEach((L, i) => {
   if (i < 10) L.miniMul = .4 + i * .065;
   if (i === 0) L.finalMinis = ["grosScarabee"];
 });
+// terrain qui change pendant le niveau
+LEVELS.forEach((L, i) => {
+  const ch = L.changes = [];
+  if ([7, 13, 18, 23, 26, 28, 38].includes(i)) ch.push({ k: "open", w: 12, p: L.paths.length - 1 });
+  if ([3, 4, 5, 6, 8].includes(i)) ch.push({ k: "sink", w: 12, n: 2 });
+  if (i === 9) ch.push({ k: "sink", w: 20, n: 2 }, { k: "sink", w: 35, n: 2 });
+  if ([10, 11, 12, 14, 15, 16, 17].includes(i)) ch.push({ k: "fall", w: 13, n: 2 });
+  if (i === 19) ch.push({ k: "fall", w: 20, n: 2 }, { k: "fall", w: 35, n: 2 });
+  if ([20, 21, 22, 24, 25, 27].includes(i)) ch.push({ k: "tide", w: 7, every: 6, dur: 30 });
+  if (i === 29) ch.push({ k: "tide", w: 10, every: 8, dur: 30 });
+  if (i >= 30 && i <= 37) ch.push({ k: "cavein", w: 9, w2: 18 });
+  if (i === 39) ch.push({ k: "cavein", w: 15, w2: 35 });
+});
 LEVELS.forEach((L, i) => { L.i = i; L.w = Math.floor(i / 10); L.k = i % 10; L.waves = L.waves || 25; L.dens = L.dens || 1; L.reach = L.reach || 1;
   L.block = L.block || []; L.bonus = L.bonus || []; L.slow = L.slow || []; L.tun = L.tun || []; L.slowF = L.slowF || .6; L.dark = L.dark || 1; L.seed = 1000 + i * 37; });

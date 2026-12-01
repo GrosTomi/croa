@@ -96,7 +96,7 @@ const UI = (() => {
       pg.innerHTML = `<div class="wh"><h2>${W.n}</h2><p>${W.sub} · ${ICON.star}${st}/30</p></div>${svg}`;
       PADS.forEach(([x, y], k) => { const i = w * 10 + k, L = LEVELS[i], ok = open && META.levelOpen(i), s = D.stars[i] || 0;
         const b = document.createElement("button"); b.className = "pad" + (ok ? "" : " locked") + (L.boss ? " boss" : "") + (ok && !D.done[i] ? " next" : ""); b.style.left = (8 + x * 84) + "%"; b.style.top = (9 + y * 78) + "%";
-        b.innerHTML = `<span class="num">${ok ? k + 1 : ICON.lock}</span><span class="pst">${[1, 2, 3].map(q => `<i class="${q <= s ? "on" : ""}">★</i>`).join("")}</span>${D.best[i] ? `<span class="rec">∞${D.best[i]}</span>` : ""}${D.hardDone[i] ? `<span class="crown">👑</span>` : ""}`;
+        b.innerHTML = `<span class="num">${ok ? k + 1 : ICON.lock}</span><span class="pst">${[1, 2, 3].map(q => `<i class="${q <= s ? "on" : ""}">★</i>`).join("")}</span>${D.best[i] ? `<span class="rec">∞${D.best[i]}</span>` : ""}${D.hardDone[i] ? `<span class="crown">👑</span>` : ""}${D.heat[i] ? `<span class="heat">${D.heat[i]}🔥</span>` : ""}`;
         b.onclick = () => { SND.play("click"); if (!ok){ toast(open ? "Termine d'abord le niveau précédent" : "Bats le chef du monde précédent"); return; } levelCard(i); };
         pg.appendChild(b); });
       if (!open){ const lk = document.createElement("div"); lk.className = "wlock"; lk.innerHTML = `${ICON.lock}<b>Bats le chef de ${WORLDS[w - 1].n}</b>`; pg.appendChild(lk); }
@@ -116,20 +116,35 @@ const UI = (() => {
     lvlAd = false; if (!D.done[i]) lvlHard = false;
     modal(`<div class="lch"><small>${WORLDS[L.w].n} · niveau ${L.k + 1}${L.boss ? " · chef" : ""}</small><h2>${L.n}</h2><div class="stars sm">${[1, 2, 3].map(k => `<span class="st${k <= s ? " on" : ""}">★</span>`).join("")}</div></div>
       <p class="sub">${L.d}</p>
-      <div class="diff"><button id="dN" class="${lvlHard ? "" : "on"}">Normal</button><button id="dH" class="hard${lvlHard ? " on" : ""}${D.done[i] ? "" : " off"}">Difficile${D.hardDone[i] ? " 👑" : ""}</button></div>
+      <div class="diff"><button id="dN" class="${lvlHard ? "" : "on"}">Normal</button><button id="dH" class="hard${lvlHard ? " on" : ""}${D.done[i] ? "" : " off"}">Difficile${D.hardDone[i] ? " 👑" : ""}</button><button id="dC" class="chal${D.done[i] ? "" : " off"}">Défi 🔥${D.heat[i] ? " " + D.heat[i] : ""}</button></div>
       <div class="info"><span>${L.waves} vagues</span>${D.best[i] ? `<span>Record sans fin : vague ${D.best[i]}</span>` : ""}${lvlHard ? `<span>Insectes +60 % de vie</span>` : ""}</div>
       <div class="bugs">${types.map(t => `<div class="bg${BUGS[t].boss ? " boss" : BUGS[t].mini ? " mini" : ""}" title="${BUGS[t].n}"><img src="${RND.bugIcon(t, 72)}" alt=""><small>${BUGS[t].n}</small></div>`).join("")}</div>
       ${tags.length ? `<p class="warn">À prévoir : ${tags.join(", ")}</p>` : ""}
+      ${(L.changes || []).length ? `<p class="warn">Le terrain change : ${[...new Set(L.changes.map(c => TERRAIN[c.k].d.toLowerCase()))].join(" ; ")}</p>` : ""}
       <div class="chal${D.lch[i] ? " ok" : ""}"><b>${D.lch[i] ? "✓ Défi réussi" : "Défi du niveau · +25 " + ICON.pebble}</b><span>${META.challengeText(L.ch)}</span></div>
       <button class="lbbtn" id="lLb">🏆 Classement du mode sans fin</button>
       <button class="ad" id="lAd">▶ Pub (test) : +100 ${ICON.dew} au départ</button>
       <div class="col"><button class="big" id="lPlay">Jouer</button><button id="lClose">Retour</button></div>`);
     $("lAd").onclick = () => fakeAd(() => { lvlAd = true; levelCard2(i); });
-    $("dN").onclick = () => { lvlHard = false; levelCard(i); }; $("dH").onclick = () => { if (!D.done[i]){ toast("Gagne d'abord le niveau en normal"); return; } lvlHard = true; levelCard(i); };
+    $("dN").onclick = () => { lvlHard = false; levelCard(i); };
+    $("dC").onclick = () => { if (!D.done[i]){ toast("Gagne d'abord le niveau en normal"); return; } chalPicker(i); }; $("dH").onclick = () => { if (!D.done[i]){ toast("Gagne d'abord le niveau en normal"); return; } lvlHard = true; levelCard(i); };
     $("lLb").onclick = () => lbModal("L" + (i + 1), `${L.n} · sans fin`, "vague", () => levelCard(i));
     $("lPlay").onclick = () => play(i); $("lClose").onclick = closeModal;
   }
   function levelCard2(i){ const h = lvlHard; levelCard(i); lvlHard = h; lvlAd = true; $("lAd").outerHTML = `<p class="warn ok">+100 ${ICON.dew} au départ : activé</p>`; }
+  /* ---------- Défi du marais : choix des modificateurs ---------- */
+  let chalSel = {};
+  function chalPicker(i){
+    const L = LEVELS[i], sel = chalSel[i] || (chalSel[i] = []), heat = META.heatOf(sel), best = D.heat[i] || 0;
+    modal(`<div class="lch"><small>${L.n}</small><h2>Défi du marais</h2></div>
+      <p class="sub">Ajoute des difficultés. Plus le défi est chaud, plus tu gagnes de galets en battant ton record (10 galets par 🔥 en plus).</p>
+      <div class="heat">${heat} 🔥 <small style="font-size:14px;color:var(--ink2)">· record ${best} 🔥</small></div>
+      <div class="mods">${MODS.map(m => `<label><input type="checkbox" data-mod="${m.id}" ${sel.includes(m.id) ? "checked" : ""}><div><b>${m.n}</b><small>${m.d}</small></div><span class="h">+${m.heat}🔥</span></label>`).join("")}</div>
+      <div class="col"><button class="big" id="cPlay"${heat ? "" : " disabled"}>${heat ? `Jouer le défi · ${heat} 🔥` : "Choisis au moins un modificateur"}</button><button id="cBack">Retour</button></div>`);
+    document.querySelectorAll("[data-mod]").forEach(b => b.onchange = () => { const id = b.dataset.mod; chalSel[i] = b.checked ? [...sel, id] : sel.filter(x => x !== id); chalPicker(i); });
+    $("cBack").onclick = () => levelCard(i);
+    $("cPlay").onclick = () => { if (!heat) return; closeModal(); document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); GAME.start(i, { chal: sel.slice() }); };
+  }
   function play(i){ closeModal(); const ad = lvlAd, hard = lvlHard && !!D.done[i]; lvlAd = false; document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); GAME.start(i, { adDew: ad, hard }); }
 
   /* ---------- classement en ligne ---------- */
@@ -140,9 +155,26 @@ const UI = (() => {
     if (r.err){ el.innerHTML = `<div><span>${r.err}</span></div>`; return; }
     if (!r.rows.length){ el.innerHTML = `<div><span>Personne pour l'instant. Sois le premier !</span></div>`; return; }
     const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    el.innerHTML = r.rows.map((x, k) => `<div class="${x.id === r.uid ? "me" : ""}"><i>${["🥇", "🥈", "🥉"][k] || k + 1}</i><span>${esc(x.name)}</span><b>${unit} ${x.score}</b></div>`).join("") +
+    el.innerHTML = r.rows.map((x, k) => `<div class="${x.id === r.uid ? "me" : ""}${x.build ? " gh" : ""}" data-k="${k}"><i>${["🥇", "🥈", "🥉"][k] || k + 1}</i><span>${esc(x.name)}${x.build ? `<span class="ghb">👻 voir</span>` : ""}</span><b>${unit} ${x.score}</b></div>`).join("") +
       (r.me && r.me.rank > 20 ? `<div class="me"><i>${r.me.rank}</i><span>${esc(D.profile.name)} (toi)</span><b>${unit} ${r.me.score}</b></div>` : "");
+    el.querySelectorAll(".gh").forEach(row => row.onclick = () => { const x = r.rows[+row.dataset.k]; ghostModal(board, x, esc(x.name), unit, () => lbModal(board, title, unit, back)); });
+    if (r.rows.some(x => x.build)) el.insertAdjacentHTML("afterend", `<p class="note">Touche un joueur marqué 👻 pour voir comment il avait placé ses grenouilles.</p>`);
     if (LB.nameErr(D.profile.name)) el.insertAdjacentHTML("afterend", `<p class="warn">Pour apparaître, choisis un nom valide dans ton profil (3 à 16 lettres).</p>`);
+  }
+  /* fantôme : le placement des grenouilles d'un joueur du classement */
+  function ghostImg(board, build){
+    let L, opts = {}; if (board[0] === "D"){ const info = META.dailyInfo(); if ("D" + info.key !== board) return null; const dl = META.dailyLevel(info); L = dl.L; opts = dl.opts; } else L = LEVELS[+board.slice(1) - 1];
+    if (!L) return null; const S = ENG.create(L, opts), W = 360, H = 480, cs = Math.min(W / 9.5, H / 12.6), R = { W, H, dpr: 2, cs, ox: (W - cs * 9) / 2, oy: (H - cs * 12) / 2 };
+    const bg = RND.background(S, L, WORLDS[L.w].theme, R), cv = document.createElement("canvas"); cv.width = W * 2; cv.height = H * 2; const c = cv.getContext("2d"); c.drawImage(bg, 0, 0); c.scale(2, 2);
+    const fr = (build || []).filter(b => Array.isArray(b) && FROGS[b[0]] && b[1] >= 0 && b[1] < 9 && b[2] >= 0 && b[2] < 12).sort((a, b) => a[2] - b[2]);
+    for (const [t, x, y, lv, pt] of fr){ const p = /^[AB][12]$/.test(pt || "") ? pt : ""; RND.frog(c, t, R.ox + (x + .5) * cs, R.oy + (y + .5) * cs, cs * .9, { time: 0, lvl: FROGS[t].hero ? null : Math.min(2, lv | 0), tier: p ? +p[1] : 0, path: p ? p[0] : null });
+      if (FROGS[t].hero){ RND.circ(c, R.ox + (x + .84) * cs, R.oy + (y + .16) * cs, cs * .17, "#FF9A3D"); c.fillStyle = "#fff"; c.font = `700 ${cs * .2}px Fredoka, sans-serif`; c.textAlign = "center"; c.fillText(Math.min(10, lv | 0), R.ox + (x + .84) * cs, R.oy + (y + .23) * cs); } }
+    return { src: cv.toDataURL("image/jpeg", .85), n: fr.length };
+  }
+  function ghostModal(board, x, name, unit, back){
+    const g = ghostImg(board, x.build);
+    modal(`<h2>👻 ${name}</h2><p class="sub">${unit} ${x.score} · ${g ? `${g.n} grenouilles à la fin de sa partie` : "placement indisponible"}</p>${g ? `<img class="ghostimg" src="${g.src}" alt="Placement des grenouilles">` : ""}<div class="col"><button id="ghBack">Retour</button></div>`);
+    $("ghBack").onclick = back;
   }
   /* ---------- coffre quotidien ---------- */
   function chestModal(){
@@ -202,6 +234,12 @@ const UI = (() => {
       h = Object.entries(BONUSES).map(([k, B]) => { const lv = D.bonus[k], max = lv >= B.max;
         return `<div class="card"><div class="bicon">${k === "tad" ? ICON.tad : k === "dew" ? ICON.dew : k === "speed" ? "⚡" : "🍽️"}</div><div class="ct"><b>${B.n}</b><p>${B.d}</p><div class="lvbar">${Array.from({ length: B.max }, (_, q) => `<i class="${q < lv ? "on" : ""}"></i>`).join("")}</div></div>
           ${max ? `<span class="owned">MAX</span>` : `<button class="buy${D.gal < B.cost[lv] ? " off" : ""}" data-bonus="${k}">${ICON.pebble}${B.cost[lv]}</button>`}</div>`; }).join("");
+    } else if (shopTab === "talents"){
+      const pts = META.talentPoints(), sp = META.talentSpent(), left = pts - sp;
+      h = `<p class="tpts"><b>${left}</b> point${left > 1 ? "s" : ""} de talent à placer · ${pts} gagné${pts > 1 ? "s" : ""}</p><p class="note">Tu gagnes 1 point toutes les 3 étoiles. Les talents sont permanents et marchent dans tous les niveaux. Tu peux les redistribuer gratuitement.</p><div class="tal">` +
+        TALENTS.map(T => { const r = D.tal[T.id] || 0, max = r >= TALENT_MAX, ic = FROGS[T.ic] ? `<img src="${RND.frogIcon(T.ic, 68, FROGS[T.ic].hero ? {} : META.look(T.ic))}" alt="">` : `<span class="em">${T.ic}</span>`;
+          return `<div class="tc"><div class="ti">${ic}<b>${T.n}</b></div><small>${T.d} par rang</small><div class="pips">${Array.from({ length: TALENT_MAX }, (_, q) => `<i class="${q < r ? "on" : ""}"></i>`).join("")}</div>${max ? `<small>✓ Maximum</small>` : `<button class="${left > 0 ? "" : "off"}" data-tal="${T.id}">+1 rang</button>`}</div>`; }).join("") +
+        `</div><div class="col" style="margin-top:12px"><button id="talReset"${sp ? "" : " disabled"}>Redistribuer mes points</button></div>`;
     } else if (shopTab === "looks"){
       h = `<p class="note">Touche une grenouille pour changer son chapeau et sa couleur.</p><div class="looks">` + FROG_ORDER.filter(t => META.owned(t)).map(t => `<button class="lk${t === renderShop.lt ? " on" : ""}" data-lt="${t}"><img src="${RND.frogIcon(t, 80, META.look(t))}" alt=""></button>`).join("") + `</div>`;
       const t = renderShop.lt || "rainette", lk = META.look(t);
@@ -218,6 +256,8 @@ const UI = (() => {
     body.querySelectorAll("[data-frog]").forEach(b => b.onclick = () => { if (META.buyFrog(b.dataset.frog)){ SND.play("coin"); toast(FROGS[b.dataset.frog].n + " débloquée !"); } else toast("Pas assez de galets"); renderShop(); refreshTop(); });
     body.querySelectorAll("[data-up]").forEach(b => b.onclick = () => { const [t, s] = b.dataset.up.split("."); if (!META.upPrereq(t, s)){ toast("Débloque d'abord l'amélioration précédente"); return; } if (META.buyUp(t, s)){ SND.play("upgrade"); } else toast("Pas assez de galets"); renderShop(); refreshTop(); });
     body.querySelectorAll("[data-bonus]").forEach(b => b.onclick = () => { if (META.buyBonus(b.dataset.bonus)) SND.play("upgrade"); else toast("Pas assez de galets"); renderShop(); refreshTop(); });
+    body.querySelectorAll("[data-tal]").forEach(b => b.onclick = () => { if (META.buyTalent(b.dataset.tal)) SND.play("upgrade"); else toast(META.talentPoints() > META.talentSpent() ? "Ce talent est au maximum" : "Plus de points : gagne des étoiles !"); renderShop(); });
+    if ($("talReset")) $("talReset").onclick = () => { META.resetTalents(); SND.play("click"); toast("Points rendus"); renderShop(); };
     body.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => { renderShop.lt = b.dataset.lt; renderShop(); });
     body.querySelectorAll("[data-hat]").forEach(b => b.onclick = () => { const id = b.dataset.hat, t = renderShop.lt || "rainette"; if (!D.hats[id] && !META.buyHat(id)){ toast("Pas assez de galets"); return; } META.equip(t, "hat", id); SND.play("click"); renderShop(); refreshTop(); });
     body.querySelectorAll("[data-skin]").forEach(b => b.onclick = () => { const id = b.dataset.skin, t = renderShop.lt || "rainette"; if (!D.skins[id] && !META.buySkin(id)){ toast("Pas assez de galets"); return; } META.equip(t, "skin", id); SND.play("click"); renderShop(); refreshTop(); });
@@ -277,6 +317,6 @@ const UI = (() => {
     document.addEventListener("pointerdown", () => SND.ctx(), { once: true });
     show("home");
   }
-  return { init, show, toast, modal, closeModal, busy, say, fakeAd, refreshTop, confirmBox, lbModal, dailyCard };
+  return { init, show, toast, modal, closeModal, busy, say, fakeAd, refreshTop, confirmBox, lbModal, dailyCard, ghostModal };
 })();
 window.addEventListener("load", () => UI.init());

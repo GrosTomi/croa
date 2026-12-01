@@ -51,7 +51,7 @@ const RND = (() => {
       c.strokeStyle = "rgba(255,255,255,.18)"; c.lineWidth = 1.5; for (let i = 0; i < 70; i++){ const x = R.ox + hash(i, 31) * cs * 9, y = R.oy + hash(i, 32) * cs * 12, w = cs * (.2 + hash(i, 33) * .5); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w / 2, y - 3, x + w, y); c.stroke(); }
       for (let i = 0; i < 18; i++){ const x = R.ox + hash(i, 34) * cs * 9, y = R.oy + hash(i, 35) * cs * 12, r = cs * (.6 + hash(i, 36)); const cg = c.createRadialGradient(x, y, 0, x, y, r); cg.addColorStop(0, "rgba(255,255,255,.07)"); cg.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = cg; c.fillRect(x - r, y - r, r * 2, r * 2); }
       c.restore(); }
-    for (let y = -1; y < 13; y++) for (let x = -1; x < 10; x++){ const cell = S.grid[y] && S.grid[y][x]; if (cell && (cell.path || cell.build || cell.block)) continue; decorAt(c, theme, X(x), Y(y), cs, x, y, cell); }
+    for (let y = -1; y < 13; y++) for (let x = -1; x < 10; x++){ const cell = S.grid[y] && S.grid[y][x]; if (cell && (cell.path || cell.build || cell.block || cell.sunk)) continue; decorAt(c, theme, X(x), Y(y), cs, x, y, cell); }
     /* 3. chemin : bord, terre texturée, cailloux, touffes */
     const stroke = (pts, w, col, dash) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = "round"; c.lineJoin = "round"; c.setLineDash(dash || []); c.beginPath(); pts.forEach((p, i) => { const px = X(p[0]), py = p[1] < 0 ? 0 : Y(p[1]); i ? c.lineTo(px, py) : c.moveTo(px, py); }); c.stroke(); c.setLineDash([]); };
     const allPaths = L.paths;
@@ -77,6 +77,16 @@ const RND = (() => {
     /* 4. cases et obstacles */
     for (let y = 0; y < 12; y++) for (let x = 0; x < 9; x++){ const cell = S.grid[y][x];
       if (cell.block) blocker(c, theme, X(x), Y(y), cs, x, y); else if (cell.build) spot(c, theme, X(x), Y(y), cs, cell.bonus, x, y); }
+    // nénuphars coulés : remous et bulles
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 9; x++){ if (!S.grid[y][x].sunk) continue; const wg = c.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), cs * .48); wg.addColorStop(0, "rgba(40,110,100,.55)"); wg.addColorStop(1, "rgba(40,110,100,0)");
+      c.fillStyle = wg; c.beginPath(); c.arc(X(x), Y(y), cs * .48, 0, TAU); c.fill(); c.strokeStyle = "rgba(255,255,255,.4)"; c.lineWidth = 1.5;
+      for (let k = 1; k <= 2; k++){ c.beginPath(); c.ellipse(X(x), Y(y), cs * .17 * k, cs * .09 * k, 0, 0, TAU); c.stroke(); } for (let k = 0; k < 3; k++) circ(c, X(x) + (hash(x, y, k) - .5) * cs * .5, Y(y) + (hash(y, x, k) - .5) * cs * .4, cs * .035, "rgba(255,255,255,.55)"); }
+    // passages encore fermés : envahis par la végétation, barrés par des rondins
+    (S.closed ? [...S.closed] : []).forEach(pi => { const p = L.paths[pi]; if (!p) return; c.globalAlpha = .55; stroke(p.slice(0, 3), cs * .9, T.land); c.globalAlpha = 1;
+      const a = p[0], b = p[1], dy = Math.sign(b[1] - a[1]), dx = Math.sign(b[0] - a[0]), gx = a[0] + dx * Math.max(0, -a[1]) , gy = Math.max(0, a[1] + dy);
+      const bx = X(gx), by = Y(gy); c.save(); c.translate(bx, by); if (dx) c.rotate(Math.PI / 2);
+      for (let k = 0; k < 3; k++){ const yy = (k - 1) * cs * .17; sell(c, 0, yy + 2, cs * .48, cs * .09, "rgba(0,0,0,.25)", 0, false); sell(c, 0, yy, cs * .46, cs * .085, k % 2 ? "#8A5A2B" : "#9C6A36"); circ(c, cs * .44, yy, cs * .07, "#C99A62"); circ(c, cs * .44, yy, cs * .035, "#8A5A2B"); }
+      c.restore(); });
     const ent = new Set(); allPaths.forEach(p => ent.add(p[0][0])); if (L.air) ent.add(L.air[0][0]);
     ent.forEach(x => entrance(c, theme, X(x), Math.max(R.oy - cs * .2, 6), cs));
     nest(c, X(S.nest.x), Y(S.nest.y), cs);
@@ -216,7 +226,7 @@ const RND = (() => {
 
   /* ---------- grenouilles ---------- */
   const SKIN_COL = { pink: ["#FF8FC2", "#D9558F"], blue: ["#4FB7FF", "#2378C4"], gold: ["#FFD34D", "#C99A12"] };
-  const IRIS = { rainette: "#E8402F", ouaouaron: "#D9A62B", dendrobate: "#1E1A2E", verre: "#E8C94A", buffle: "#C98A2B", volante: "#3B8C3B", tresor: "#3D7BFF", pelobate: "#E8B84A" };
+  const IRIS = { leo: "#E8A23A", rainette: "#E8402F", ouaouaron: "#D9A62B", dendrobate: "#1E1A2E", verre: "#E8C94A", buffle: "#C98A2B", volante: "#3B8C3B", tresor: "#3D7BFF", pelobate: "#E8B84A" };
   function frog(c, t, x, y, s, o = {}){
     const F = FROGS[t], sz = s * (F.size || 1), tm = o.time || 0, bob = Math.sin(tm * 3 + (o.ph || 0)) * sz * .018, at = o.anim || 0, breath = 1 + Math.sin(tm * 2.2 + (o.ph || 0)) * .015;
     let col = F.col, dk = F.dark, belly = F.belly; if (o.skin && SKIN_COL[o.skin]){ [col, dk] = SKIN_COL[o.skin]; }
@@ -274,6 +284,8 @@ const RND = (() => {
     // reflet sur le dos
     c.fillStyle = "rgba(255,255,255,.28)"; c.beginPath(); c.ellipse(-sz * .17, -sz * .07, sz * .07, sz * .035, -.5, 0, TAU); c.fill();
     if (t === "tresor"){ const tw = Math.sin(tm * 4 + (o.ph || 0)); if (tw > .3){ c.fillStyle = `rgba(255,255,255,${tw})`; star4(c, sz * .28, -sz * .2, sz * .06 * tw); star4(c, -sz * .3, sz * .05, sz * .04 * tw); } }
+    if (t === "leo"){ c.fillStyle = "#E8413C"; c.beginPath(); c.moveTo(-sz * .22, sz * .1); c.quadraticCurveTo(0, sz * .2, sz * .22, sz * .1); c.lineTo(sz * .2, sz * .16); c.quadraticCurveTo(0, sz * .26, -sz * .2, sz * .16); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(sz * .14, sz * .17); c.lineTo(sz * (.3 + Math.sin(tm * 6) * .03), sz * .3); c.lineTo(sz * .22, sz * .32); c.closePath(); c.fill(); c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(-sz * .15, sz * .14, sz * .3, sz * .015); }
     if (o.hat && o.hat !== "none") hat(c, o.hat, 0, -sz * .32, sz);
     c.restore();
     // niveau

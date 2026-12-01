@@ -10,6 +10,10 @@ const STORY = {
     ["bulle", "Ça grouille là-bas ! Des fourmis, des mouches… elles viennent vers le nid des têtards !"],
     ["crapo", "Je suis trop vieux pour me battre seul. {nom}, c'est à toi de protéger le village. Je vais t'apprendre."]
   ],
+  hero_intro: [["crapo", "{nom}, tu ne vas pas rester sur la berge ! Pose-toi toi-même sur un nénuphar : tu ne coûtes rien, et plus tu manges d'insectes, plus tu deviens fort."],
+    ["bulle", "Et quand ton coin devient trop calme, touche-toi puis « Sauter » pour bondir sur un autre nénuphar !"]],
+  pow_intro: [["crapo", "Le marais est avec toi, petit. En bas à droite, trois pouvoirs : la Grosse averse, ma fameuse Langue, et le Nénuphar express."],
+    ["bulle", "Ils se rechargent tout seuls. Garde-les pour les moments difficiles !"]],
   tut_place: [["crapo", "Glisse une Rainette depuis le bas de l'écran jusqu'à une case qui s'allume, à côté du chemin."]],
   tut_launch: [["crapo", "Parfait ! Quand tu es prêt, appuie sur « Lancer la vague ». Les insectes vont suivre le chemin jusqu'au nid."]],
   tut_dew: [["bulle", "Chaque insecte mangé laisse des gouttes de rosée ! Avec la rosée, tu poses d'autres grenouilles."]],

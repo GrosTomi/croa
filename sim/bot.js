@@ -3,14 +3,13 @@ const C = require("./load.js");
 const { ENG, LEVELS, FROGS, BUGS } = C;
 
 function avail(i){ // grenouilles qu'un joueur a raisonnablement débloquées en arrivant au niveau i
-  const a = ["rainette"];
-  if (i >= 1) a.push("verre"); if (i >= 3) a.push("dendrobate"); if (i >= 5) a.push("volante");
+  const a = ["rainette", "verre", "dendrobate", "volante"];   // les 4 grenouilles de départ
   if (i >= 8) a.push("tresor"); if (i >= 10) a.push("ouaouaron"); if (i >= 14) a.push("buffle"); if (i >= 29) a.push("pelobate");
   return a;
 }
 function opts(i){ const w = Math.floor(i / 10), lv = Math.min(5, Math.floor(i / 6));
   return { bonus: { tad: lv, dew: lv, speed: Math.min(5, Math.floor(i / 8)), loot: Math.min(5, Math.floor(i / 8)) },
-    unlocked: (t, step) => step[0] === "c" || (step[1] === "1" ? i >= 2 : i >= 7) }; }
+    hero: i >= 1, powers: i >= 2 && !process.env.NOPOW, unlocked: (t, step) => i === 0 ? t === "rainette" && step[0] === "c" : step[0] === "c" || (step[1] === "1" ? i >= 2 : i >= 7) }; }
 
 function play(L, mul = 1, verbose = false){
   const i = L.i, A = avail(i), Lm = { ...L, hp: L.hp * mul }, S = ENG.create(Lm, opts(i));
@@ -33,6 +32,8 @@ function play(L, mul = 1, verbose = false){
     return cyc[n % cyc.length];
   }
   function spend(){
+    if (S.heroOn && !S.hero){ let best = null; for (const [x, y] of cells){ if (!ENG.canPlace(S, x, y)) continue; const sc = score("rainette", x, y); if (!best || sc > best.sc) best = { x, y, sc }; } if (best) ENG.place(S, "leo", best.x, best.y); }
+    if (S.powOn && !S.pow.free && !S.freeNext && S.wave > 0) ENG.power(S, "free");
     for (let guard = 0; guard < 60; guard++){
       const target = 3 + Math.floor(S.wave * .45);
       let w = want(), forceB = false; if (w === "rainetteB"){ const r = S.frogs.find(f => f.t === "rainette"); if (r){ if (r.lvl < 2){ if (!ENG.upgrade(S, r, "c")) return; continue; } if (!ENG.upgrade(S, r, "B")) return; continue; } w = "rainette"; }
@@ -54,6 +55,9 @@ function play(L, mul = 1, verbose = false){
   let lastWaveT = 0;
   while (S.state === "play" && S.t < 7200){
     if (ENG.canLaunch(S) && S.bugs.length === 0 && S.queue.length === 0){ spend(); ENG.launch(S); }
+    if (S.powOn && (S.t * 2 | 0) !== (S.t * 2 - .05 | 0)){ const live = S.bugs.filter(e => e.y >= 0 && !e.dead), big = live.some(e => e.B.boss || e.B.mini);
+      if (!S.pow.rain && (live.length >= 10 || big)) ENG.power(S, "rain");
+      if (!S.pow.crapo && live.length){ let best = null; for (const e of live){ const n = live.filter(o => Math.hypot(o.x - e.x, o.y - e.y) <= 1.4).length + (e.B.boss || e.B.mini ? 4 : 0); if (!best || n > best.n) best = { e, n }; } if (best.n >= 5) ENG.power(S, "crapo", best.e.x, best.e.y); } }
     ENG.step(S, 1 / 20); if (verbose) for (const ev of S.ev) if (ev.k === "leak") (play.leaks[ev.t + "@" + S.wave] = (play.leaks[ev.t + "@" + S.wave] || 0) + ev.n); S.ev.length = 0;
     if (S.wave % 5 === 0 && S.bugs.length) {}
   }

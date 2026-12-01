@@ -32,15 +32,18 @@ const LB = (() => {
     try{ return await fetch(SB_URL + path, { ...opt, headers: h, signal: ctl.signal }); } finally { clearTimeout(tm); }
   }
   /* envoie un score (le serveur garde le meilleur) */
-  async function push(board, name, score){
+  async function push(board, name, score, build){
     if (!on() || nameErr(name) || !score) return false;
     try{ const a = await token(); const r = await req("/rest/v1/croa_scores?on_conflict=id,board", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify({ id: a.uid, board, name, score: Math.floor(score), updated_at: new Date().toISOString() }) }); return r.ok; }catch(e){ return false; }
+      body: JSON.stringify({ id: a.uid, board, name, score: Math.floor(score), updated_at: new Date().toISOString(), ...(build ? { build } : {}) }) });
+      if (!r.ok && build) return push(board, name, score);   // colonne « build » pas encore créée : on envoie sans
+      return r.ok; }catch(e){ return false; }
   }
   /* les 20 meilleurs + ma place */
   async function top(board){
     if (!on()) return { err: "Pas de connexion." };
-    try{ const r = await req(`/rest/v1/croa_scores?select=id,name,score&board=eq.${encodeURIComponent(board)}&order=score.desc,updated_at.asc&limit=20`, {}, false);
+    try{ let r = await req(`/rest/v1/croa_scores?select=id,name,score,build&board=eq.${encodeURIComponent(board)}&order=score.desc,updated_at.asc&limit=20`, {}, false);
+      if (!r.ok) r = await req(`/rest/v1/croa_scores?select=id,name,score&board=eq.${encodeURIComponent(board)}&order=score.desc,updated_at.asc&limit=20`, {}, false);
       if (!r.ok) return { err: "Classement pas encore disponible." };
       const rows = await r.json(), a = authGet(); let me = null;
       if (a && a.uid){ const i = rows.findIndex(x => x.id === a.uid); if (i >= 0) me = { rank: i + 1, score: rows[i].score };

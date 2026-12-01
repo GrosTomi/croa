@@ -9,10 +9,19 @@ Un tower defense mignon et stratégique : des grenouilles mangent des insectes p
 - Une histoire avec Léo, Papi Crapo, Bulle, le Général Bousier et la Reine Frelon
 - Synergies entre grenouilles voisines, événements météo (averse, nuit, vent, lucioles, héron), mode difficile
 - Album des insectes, coffre quotidien, niveau du jour avec une règle spéciale, classement en ligne
+- Léo, le héros : gratuit, gagne des niveaux pendant la partie et saute d'un nénuphar à l'autre
+- 3 pouvoirs à recharge : Grosse averse, Langue de Grand-Crapo, Nénuphar express
+- Ciblage réglable (premier, dernier, plus fort, plus proche, volants d'abord), mémorisé par grenouille
+- Terrain qui change en cours de niveau : passages qui s'ouvrent, nénuphars qui coulent, arbres qui tombent, marée, éboulements
+- Défi du marais : modificateurs à cumuler sur un niveau déjà gagné, récompense selon la difficulté
+- Talents permanents (1 point toutes les 3 étoiles) ; fantômes du classement (placement des meilleurs joueurs)
+- Tutoriel avec une main animée, dégâts et insectes mangés par grenouille, récapitulatif de fin de niveau, annulation d'une pose pendant 3 s
 
 ## Classement en ligne
 
 Le classement utilise le même projet Supabase que Lame. Pour l'activer, ouvre Supabase → *SQL Editor* → *New query*, colle le contenu de `supabase-croa.sql` et clique sur *Run*. Sans cette table, le jeu marche normalement et le classement indique simplement qu'il n'est pas disponible.
+
+Si tu avais déjà lancé le script avant l'ajout des fantômes, relance-le une fois : il ajoute la colonne `build` (le placement des grenouilles) sans rien effacer.
 
 ## Jouer
 

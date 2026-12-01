@@ -6,7 +6,7 @@ const META = (() => {
     hats: { none: 1 }, skins: { base: 1 }, equip: {}, stars: {}, best: {}, done: {}, lch: {},
     stats: { kills: 0, flyKills: 0, armorKills: 0, bossKills: 0, wins: 0, waves: 0, endlessWaves: 0, built: 0, upgrades: 0, starsWon: 0, dewTotal: 0, perfects: 0, bestWave: 0, maxTier: 0, playTime: 0, hardWins: 0, dailyPlays: 0, bestStreak: 0, eventsSeen: 0 },
     ach: {}, daily: null, weekly: null, profile: { name: "Léo", av: "rainette" }, set: { sound: true, music: true, vib: true, lang: "fr", speed: 1 },
-    story: {}, tut: 0, speed3: false, introSeen: 0, album: {}, hardDone: {}, chest: { last: null, streak: 0 }, dailyBest: {} });
+    story: {}, tut: 0, speed3: false, introSeen: 0, album: {}, hardDone: {}, chest: { last: null, streak: 0 }, dailyBest: {}, tal: {}, heat: {}, modes: {} });
   let D = blank();
   function load(){ try{ const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (s && s.v === 1){ const b = blank(); D = { ...b, ...s, stats: { ...b.stats, ...s.stats }, bonus: { ...b.bonus, ...s.bonus }, set: { ...b.set, ...s.set }, profile: { ...b.profile, ...s.profile } }; } }catch(e){} refreshPeriods(); return D; }
   let saving = true;
@@ -30,6 +30,27 @@ const META = (() => {
   function buySkin(id){ const h = SKINS.find(x => x.id === id); if (D.skins[id] || D.gal < h.cost) return false; D.gal -= h.cost; D.skins[id] = 1; save(); return true; }
   function equip(t, k, v){ D.equip[t] = { ...(D.equip[t] || {}), [k]: v }; save(); }
   const look = t => D.equip[t] || {};
+
+  /* ---- talents ---- */
+  const talentPoints = () => Math.floor(totalStars() / 3);
+  const talentSpent = () => Object.values(D.tal).reduce((a, b) => a + b, 0);
+  function buyTalent(id){ if ((D.tal[id] || 0) >= TALENT_MAX || talentSpent() >= talentPoints()) return false; D.tal[id] = (D.tal[id] || 0) + 1; save(); return true; }
+  function resetTalents(){ D.tal = {}; save(); }
+
+  /* ---- Défi du marais ---- */
+  const heatOf = mods => mods.reduce((a, id) => a + (MODS.find(m => m.id === id) || { heat: 0 }).heat, 0);
+  function chalOpts(mods){ const o = {}, has = id => mods.includes(id);
+    if (has("fast")) o.spMul = 1.25; if (has("tough")) o.hpMul = 1.5; if (has("armor")) o.armorAdd = 2; if (has("poor")){ o.dewMul = .6; o.lootMul = .75; }
+    if (has("fragile")) o.tad = 10; if (has("fog")) o.rangeMul = .85; if (has("noPath")) o.noPath = true; if (has("noRain")) o.ban = ["rainette"];
+    if (has("noPow")) o.noPow = true; if (has("noHero")) o.noHero = true; return o; }
+  function finishChal(i, S, won, mods){
+    const heat = heatOf(mods), prev = D.heat[i] || 0, r = { stars: won ? ENG.starsOf(S) : 0, gal: 0, lines: [], album: addAlbum(S.stats.byType), heat, record: false };
+    const st = S.stats; addStats({ kills: st.kills, flyKills: st.fly, armorKills: st.armor, bossKills: st.boss, built: st.built, upgrades: st.upgrades, dewTotal: st.dewGot, waves: Math.min(S.cleared, S.waves) });
+    if (won){ D.stats.wins++; D.stats.chalWins = (D.stats.chalWins || 0) + 1; r.gal += 5; r.lines.push(["Victoire", 5]);
+      if (heat > prev){ const g = 10 * (heat - prev); r.gal += g; r.lines.push([`Nouveau record de défi : ${heat} 🔥`, g]); D.heat[i] = heat; r.record = true; }
+      D.stats.maxHeat = Math.max(D.stats.maxHeat || 0, heat); }
+    D.gal += r.gal; save(); return r;
+  }
 
   /* ---- fin de niveau ----  retourne le détail des galets gagnés */
   function finishLevel(i, S, won, hard){
@@ -109,14 +130,15 @@ const META = (() => {
   function periodList(kind){ refreshPeriods(); const P = kind === "daily" ? D.daily : D.weekly, pool = kind === "daily" ? DAILY_POOL : WEEKLY_POOL;
     return P.ids.map(id => { const q = pool.find(x => x.id === id); const v = Math.max(0, (D.stats[q.stat] || 0) - (P.base[q.stat] || 0)); return { ...q, text: q.d.replace("{n}", q.n.toLocaleString("fr-FR")), v: Math.min(v, q.n), done: v >= q.n, got: !!P.got[id] }; }); }
   function claimPeriod(kind, id){ const P = kind === "daily" ? D.daily : D.weekly, it = periodList(kind).find(x => x.id === id); if (!it || !it.done || it.got) return 0; P.got[id] = 1; D.gal += it.gal; save(); return it.gal; }
-  function achList(){ D.stats.stars = totalStars(); D.stats.frogsOwned = Object.keys(D.frogs).length; for (let w = 0; w < 4; w++) D.stats["world" + w] = D.done[w * 10 + 9] ? 1 : 0; D.stats.albumCount = Object.keys(D.album).length;
+  function achList(){ D.stats.stars = totalStars(); D.stats.frogsOwned = FROG_ORDER.filter(owned).length; for (let w = 0; w < 4; w++) D.stats["world" + w] = D.done[w * 10 + 9] ? 1 : 0; D.stats.albumCount = Object.keys(D.album).length;
     return ACH.map(a => ({ ...a, v: Math.min(a.goal, D.stats[a.stat] || 0), done: (D.stats[a.stat] || 0) >= a.goal, got: !!D.ach[a.id] })); }
   function claimAch(id){ const a = achList().find(x => x.id === id); if (!a || !a.done || a.got) return 0; D.ach[id] = 1; D.gal += a.gal; save(); return a.gal; }
   const pendingRewards = () => achList().filter(a => a.done && !a.got).length + (chestState().avail ? 0 : 0) + periodList("daily").filter(a => a.done && !a.got).length + periodList("weekly").filter(a => a.done && !a.got).length;
 
   /* ---- options pour le moteur ---- */
-  const engineOpts = () => ({ bonus: { ...D.bonus }, unlocked: (t, step) => upOwned(t, step) });
+  // héros à partir du niveau 2, pouvoirs à partir du niveau 3
+  const engineOpts = (i = 99) => ({ bonus: { ...D.bonus }, unlocked: (t, step) => upOwned(t, step), tal: { ...D.tal }, hero: i >= 1, powers: i >= 2, modes: D.modes });
 
   return { load, save, reset, data, levelOpen, worldOpen, totalStars, owned, upOwned, buyFrog, upCost, upPrereq, buyUp, buyBonus, buyHat, buySkin, equip, look,
-    finishLevel, challengeText, addAlbum, chestState, claimChest, dailyInfo, dailyLevel, dailyFinish, periodList, claimPeriod, achList, claimAch, pendingRewards, engineOpts, addStats };
+    finishLevel, challengeText, talentPoints, talentSpent, buyTalent, resetTalents, heatOf, chalOpts, finishChal, addAlbum, chestState, claimChest, dailyInfo, dailyLevel, dailyFinish, periodList, claimPeriod, achList, claimAch, pendingRewards, engineOpts, addStats };
 })();

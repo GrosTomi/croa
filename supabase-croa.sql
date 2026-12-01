@@ -19,10 +19,16 @@ create policy "croa ajout" on public.croa_scores for insert to authenticated wit
 drop policy if exists "croa maj" on public.croa_scores;
 create policy "croa maj" on public.croa_scores for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
 
--- On garde toujours le meilleur score
+-- Placement des grenouilles du joueur (pour revoir les « fantômes » du classement)
+alter table public.croa_scores add column if not exists build jsonb check (build is null or pg_column_size(build) < 4000);
+
+-- On garde toujours le meilleur score (et le placement qui va avec)
 create or replace function public.croa_keep_best() returns trigger language plpgsql as $$
 begin
-  new.score := greatest(new.score, old.score);
+  if new.score < old.score then
+    new.score := old.score;
+    new.build := old.build;
+  end if;
   return new;
 end $$;
 drop trigger if exists croa_keep_best on public.croa_scores;

@@ -330,3 +330,9 @@ header.top { position: relative; background: linear-gradient(#6CC4B0, var(--pond
 #bar.two .fcard img { width: 40px; height: 40px; }
 #bar.two .fcard .pr { font-size: 12px; margin-top: -3px; } #bar.two .fcard .pr .ic { width: 12px; height: 12px; }
 #bar.two .fcard.hero .xp { bottom: 3px; height: 3px; }
+
+/* aperçu de la forme dans les boutons de voie */
+.up.wprev { position: relative; padding-left: 62px !important; min-height: 64px; }
+.up .fprev { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); width: 56px; height: 56px; }
+.up .becomes { display: block; font-weight: 700; color: var(--ink); }
+.tree .pa .fpi { width: 44px; height: 44px; vertical-align: middle; }

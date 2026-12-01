@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Croâ Défense · Formes d'évolution</title>
+<style>
+@font-face { font-family: Fredoka; src: url(fonts/fredoka.woff2) format("woff2"); font-weight: 300 700; }
+:root { --ink: #2B2140; --ink2: #6B5F86; --cream: #FFF8EA; --pond: #5DB7A4; }
+* { box-sizing: border-box; } body { margin: 0; font-family: Fredoka, system-ui, sans-serif; color: var(--ink); background: var(--cream); }
+header { background: var(--pond); color: #fff; padding: 22px 20px 18px; } header h1 { margin: 0; font-size: 28px; } header p { margin: 6px 0 0; max-width: 72ch; line-height: 1.4; }
+main { padding: 12px; max-width: 1240px; margin: 0 auto; }
+.frog { background: #fff; border-radius: 22px; padding: 14px; margin: 14px 0; box-shadow: 0 4px 0 rgba(43,33,64,.1); }
+.frog > h2 { margin: 0; font-size: 22px; } .frog > .role { color: var(--ink2); font-size: 14px; }
+.grid { display: grid; grid-template-columns: 1fr 2fr 2fr; gap: 10px; margin-top: 10px; }
+.base, .path { border-radius: 18px; padding: 10px; } .base { background: #EAF6F2; } .path.A { background: #FFE8EF; } .path.B { background: #E6EEFF; }
+.path h3 { margin: 0 0 2px; font-size: 18px; } .path.A h3 { color: #C42F52; } .path.B h3 { color: #2A5FD0; } .path .vn { font-size: 13px; color: var(--ink2); }
+.cvs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; } .cvs div { text-align: center; font-size: 12px; font-weight: 700; color: var(--ink2); }
+canvas { width: 100%; aspect-ratio: 1; display: block; background: radial-gradient(circle at 50% 70%, #CFEBD9, #A9D8C3); border-radius: 14px; }
+dl { margin: 6px 0 0; font-size: 13px; display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; } dt { font-weight: 700; } dd { margin: 0; color: var(--ink2); }
+.base canvas { margin-top: 30px; } .base p { font-size: 13px; color: var(--ink2); text-align: center; }
+@media (max-width: 860px){ .grid { grid-template-columns: 1fr; } .base canvas { max-width: 200px; margin: 0 auto; } }
+</style></head>
+<body>
+<header><h1>Formes d'évolution · proposition n° 2</h1><p>Dès qu'on choisit une voie, la grenouille devient un autre personnage : silhouette, taille, tenue, animation au repos et attaque changent complètement. Niveau 1 de la voie = la nouvelle forme en plus petit et plus simple ; niveau 2 = la forme complète. Chaque case rejoue l'attaque sur un insecte. Rien n'est encore dans le jeu.</p></header>
+<main id="m"></main>
+<script src="js/data.js"></script><script src="js/render.js"></script><script src="proto/forms.js"></script>
+<script>
+const m = document.getElementById("m"), cells = [];
+FROG_ORDER.forEach((t, fi) => { const F = FROGS[t], d = document.createElement("section"); d.className = "frog";
+  d.innerHTML = `<h2>${F.n}</h2><div class="role">${F.role}</div><div class="grid"><div class="base"><canvas width="260" height="260"></canvas><p>Forme de départ<br>(les 2 améliorations classiques : petits accessoires)</p></div>
+    ${["A", "B"].map(k => { const f = FORMS[t][k]; return `<div class="path ${k}"><h3>${f.n}</h3><div class="vn">Voie ${k} · ${F[k].n}</div><div class="cvs"><div><canvas width="260" height="260" data-k="${k}" data-tier="1"></canvas>Niveau 1</div><div><canvas width="260" height="260" data-k="${k}" data-tier="2"></canvas>Niveau 2</div></div>
+      <dl><dt>Taille</dt><dd>${f.size}</dd><dt>Tenue</dt><dd>${f.tenue}</dd><dt>Animation</dt><dd>${f.anim}</dd><dt>Attaque</dt><dd>${f.atk}</dd></dl></div>`; }).join("")}</div>`;
+  m.appendChild(d);
+  const base = d.querySelector(".base canvas"); cells.push({ cv: base, t, base: true, off: fi * .13 });
+  d.querySelectorAll("canvas[data-k]").forEach(cv => cells.push({ cv, t, k: cv.dataset.k, tier: +cv.dataset.tier, off: fi * .13 + (cv.dataset.tier === "2" ? .3 : 0) }));
+});
+function loop(now){ const time = now / 1000;
+  for (const o of cells){ const c = o.cv.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 260, 260); const p = ((time / 2.6) + o.off) % 1;
+    if (o.base) RND.frog(c, o.t, 130, 150, 120, { time, face: 1 }); else { try{ FORMS[o.t][o.k].draw(c, o.tier, p, time); }catch(e){ c.fillStyle = "red"; c.fillText(e.message, 5, 20); console.error(e); } } }
+  requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script></body></html>

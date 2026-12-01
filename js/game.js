@@ -9,6 +9,16 @@ const GAME = (() => {
   let powPick = false, heroPick = false, undoF = null, undoT = 0, handMode = null, handT0 = 0;
   const MODES = { first: "Premier", last: "Dernier", strong: "Plus fort", near: "Plus proche", air: "Volants d'abord" };
   const heroName = () => META.data().profile.name || "Léo";
+  const formOf = f => f && !f.hero && f.path && f.tier ? f.t + f.path : "";
+  const formName = (t, k) => EVOLVE.forms.list[t] && EVOLVE.forms.list[t][k] ? EVOLVE.forms.list[t][k].n : "";
+  const frogImg = (f, px) => f.hero ? RND.frogIcon("leo", px, { outfit: META.data().outfit }) : f.path && f.tier ? EVOLVE.forms.icon(f.t, f.path, f.tier, px) : RND.frogIcon(f.t, px, META.look(f.t));
+  /* une grenouille sur la carte : forme de sa voie, sinon accessoires des améliorations classiques */
+  function drawFrog(f, x, y, s){
+    if (f.hero){ RND.frog(c, "leo", x, y, s, { time, ph: f.id, anim: f.anim, face: f.face, lvl: null, outfit: META.data().outfit }); return; }
+    if (f.path && f.tier && EVOLVE.forms.draw(c, f.t, f.path, f.tier, x, y, s, time + f.id * .7, f.face, f.anim)) return;
+    if (f.lvl) EVOLVE.classic(c, f.t, { lvl: f.lvl, p: null, tier: 0 }, x, y, s, time + f.id * .7, { ph: f.id, anim: f.anim, face: f.face, ...META.look(f.t) });
+    else RND.frog(c, f.t, x, y, s, { time, ph: f.id, anim: f.anim, face: f.face, lvl: null, ...META.look(f.t) });
+  }
   const isBig = t => BUGS[t].boss || BUGS[t].mini;
   const fmt = n => Math.floor(n).toLocaleString("fr-FR");
 
@@ -133,13 +143,14 @@ const GAME = (() => {
     if (sel !== f) hudCache._sig = null; sel = f; hideUndo(); if (f.hero){ heroMenu(f); return; } const F = FROGS[f.t], m = $("fmenu"), D = META.data();
     const upBtn = (which) => { const u = ENG.nextUp(S, f, which); if (!u) return "";
       const locked = mode !== "sandbox" && !META.upOwned(f.t, u.step), banned = S.opt.noPath && which !== "c", poor = S.dew < u.cost || S.opt.noUp || banned, label = which === "c" ? `Amélioration ${f.lvl + 1}` : `${F[which].n} ${f.tier + 1}/2`;
-      return `<button class="up ${which}${locked || poor ? " off" : ""}" data-w="${which}"><b>${label}</b><small>${u.d}</small><span class="cost">${S.opt.noUp ? "Interdit aujourd'hui" : banned ? "Interdit (défi)" : locked ? "🔒 Boutique" : ICON.dew + fmt(u.cost)}</span></button>`; };
+      const prev = which !== "c" ? `<img class="fprev" src="${EVOLVE.forms.icon(f.t, which, f.tier + 1, 96)}" alt="">` : "", fn = which !== "c" && !f.path ? `<small class="becomes">Devient ${formName(f.t, which)}</small>` : "";
+      return `<button class="up ${which}${locked || poor ? " off" : ""}${prev ? " wprev" : ""}" data-w="${which}">${prev}<b>${label}</b>${fn}<small>${u.d}</small><span class="cost">${S.opt.noUp ? "Interdit aujourd'hui" : banned ? "Interdit (défi)" : locked ? "🔒 Boutique" : ICON.dew + fmt(u.cost)}</span></button>`; };
     let ups = "";
     if (f.lvl < 2) ups = upBtn("c");
     else if (!f.path) ups = `<div class="choose">Choisis une voie :</div>` + upBtn("A") + upBtn("B");
     else ups = f.tier < 2 ? upBtn(f.path) : `<div class="max">★ Niveau maximum ★</div>`;
     const st = ENG.stats(S, f);
-    m.innerHTML = `<div class="fmh"><img src="${RND.frogIcon(f.t, 64, META.look(f.t))}" alt=""><div><b>${F.n}</b><small>${f.path ? F[f.path].n + " · " : ""}niveau ${f.lvl + f.tier + 1}</small></div><button class="x" id="fmX">✕</button></div>
+    m.innerHTML = `<div class="fmh"><img src="${frogImg(f, 64)}" alt=""><div><b>${f.path && f.tier ? formName(f.t, f.path) : F.n}</b><small>${f.path ? F.n + " · " + F[f.path].n + " · " : ""}niveau ${f.lvl + f.tier + 1}</small></div><button class="x" id="fmX">✕</button></div>
       ${ups}
       ${modeChips(f, st)}${infoLine(f, st)}
       ${synInfo(f)}
@@ -263,7 +274,7 @@ const GAME = (() => {
   }
   /* les 3 grenouilles qui ont fait le plus de dégâts */
   function recap(){ const top = S.frogs.filter(f => f.dmg > 0).sort((a, b) => b.dmg - a.dmg).slice(0, 3); if (!top.length) return "";
-    return `<p class="sub" style="margin-bottom:0">Tes meilleures grenouilles</p><div class="recap">${top.map((f, k) => `<div class="${k ? "" : "mvp"}"><img src="${RND.frogIcon(f.t, 92, f.hero ? { outfit: META.data().outfit } : META.look(f.t))}" alt=""><b>${k ? "" : "★ "}${f.hero ? heroName() : FROGS[f.t].n}</b>${fmt(f.dmg)} dégâts<br>${fmt(f.kills)} mangés</div>`).join("")}</div>`; }
+    return `<p class="sub" style="margin-bottom:0">Tes meilleures grenouilles</p><div class="recap">${top.map((f, k) => `<div class="${k ? "" : "mvp"}"><img src="${frogImg(f, 92)}" alt=""><b>${k ? "" : "★ "}${f.hero ? heroName() : f.path && f.tier ? formName(f.t, f.path) : FROGS[f.t].n}</b>${fmt(f.dmg)} dégâts<br>${fmt(f.kills)} mangés</div>`).join("")}</div>`; }
   function sendStats(won){ if (!S) return; LB.track({ level: daily ? daily.base : idx, mode: S.endless ? "endless" : mode, won: !!won, wave: S.cleared, waves: Math.min(S.waves, 999), tad: S.tad, max_tad: S.maxTad, secs: Math.round(S.t),
       frogs: S.frogs.filter(f => !f.hero).length, hero: S.hero ? S.hero.hl : 0, powers: S.stats.powers || 0, heat: chal ? META.heatOf(chal) : 0 }); }
   const buildOf = () => S.frogs.map(f => [f.t, f.x, f.y, f.hero ? f.hl : f.lvl, f.path ? f.path + f.tier : ""]);
@@ -313,11 +324,17 @@ const GAME = (() => {
       case "leak": nestFlash = .5; shake = .25; vib(40); SND.play("leak"); fx.push({ k: "txt", x: S.nest.x, y: S.nest.y - .6, s: "−" + ev.n + " têtard" + (ev.n > 1 ? "s" : ""), t: 0, d: 1.2, col: "#FF8A8A", big: 1 }); break;
       case "clear": fx.push({ k: "txt", x: 4, y: 5.5, s: `Vague ${ev.n} terminée · +${ev.g}`, t: 0, d: 1.6, col: "#FFFFFF", big: 1 }); SND.play("coin"); break;
       case "early": UI.toast(`Vague lancée en avance : +${ev.n} rosée`); break;
-      case "slam": fx.push({ k: "ring", x: ev.x, y: ev.y, r: ev.r, t: 0, d: .35, col: "#E8C38A" }); SND.play("slam"); shake = Math.max(shake, .08); break;
-      case "splat": fx.push({ k: "ring", x: ev.x, y: ev.y, r: ev.r, t: 0, d: .3, col: "#6BE36B" }); SND.play("splat"); break;
-      case "goo": fx.push({ k: "ring", x: ev.x, y: ev.y, r: ev.r, t: 0, d: .3, col: "#9EF0FF" }); break;
-      case "chain": fx.push({ k: "chain", f: ev.f, pts: ev.pts, t: 0, d: .18 }); SND.play("tongue"); break;
-      case "dig": fx.push({ k: "dirt", x: ev.x, y: ev.y, t: 0, d: .35 }); break;
+      case "slam": { const fm = formOf(ev.f); fx.push({ k: "ring", x: ev.x, y: ev.y, r: ev.r, t: 0, d: .35, col: "#E8C38A" });
+        if (fm === "buffleA") for (let i = 1; i <= 2; i++) fx.push({ k: "ring", x: ev.x, y: ev.y, r: ev.r * (1 + i * .35), t: -i * .08, d: .4, col: "#C98A4B" });
+        if (fm === "buffleB"){ fx.push({ k: "dirt", x: ev.x, y: ev.y, t: 0, d: .5 }); fx.push({ k: "dirt", x: ev.x + .3, y: ev.y, t: 0, d: .5 }); fx.push({ k: "ring", x: ev.x, y: ev.y, r: .5, t: 0, d: .6, col: "#6B4A2A" }); }
+        SND.play("slam"); shake = Math.max(shake, fm ? .15 : .08); break; }
+      case "splat": { const fm = formOf(ev.f); fx.push({ k: "ring", x: ev.x, y: ev.y, r: ev.r, t: 0, d: .3, col: fm === "dendrobateA" ? "#8E5FE0" : fm === "dendrobateB" ? "#FF6FC2" : "#6BE36B" });
+        if (fm === "dendrobateB") for (let i = 0; i < 6; i++) fx.push({ k: "part", x: ev.x, y: ev.y, vx: (Math.random() - .5) * 2, vy: -Math.random() * 2, t: 0, d: .7, col: "#FFB3E0" }); SND.play("splat"); break; }
+      case "goo": { const fm = formOf(ev.f); fx.push({ k: "ring", x: ev.x, y: ev.y, r: ev.r, t: 0, d: .3, col: fm === "verreA" ? "#E8F6FF" : fm === "verreB" ? "#C6F23A" : "#9EF0FF" });
+        if (fm === "verreA") for (let i = 0; i < 5; i++) fx.push({ k: "part", x: ev.x, y: ev.y, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, t: 0, d: .5, col: "#FFFFFF" });
+        if (fm === "verreB") for (let i = 0; i < 5; i++) fx.push({ k: "part", x: ev.x, y: ev.y, vx: (Math.random() - .5) * 2.5, vy: -Math.random() * 2, t: 0, d: .5, col: "#C6F23A" }); break; }
+      case "chain": fx.push({ k: "chain", f: ev.f, pts: ev.pts, t: 0, d: formOf(ev.f) === "volanteB" ? .3 : .18 }); SND.play("tongue"); break;
+      case "dig": { const fm = formOf(ev.f); fx.push({ k: "dirt", x: ev.x, y: ev.y, t: 0, d: .35 }); if (fm === "pelobateA") fx.push({ k: "crack", x: ev.x, y: ev.y, t: 0, d: .5 }); if (fm === "pelobateB") fx.push({ k: "dirt", x: ev.x, y: ev.y - .2, t: 0, d: .5 }); break; }
       case "glide": fx.push({ k: "zap", x: ev.x, y: ev.y, x2: ev.e.x, y2: ev.e.y, t: 0, d: .12 }); break;
       case "spread": fx.push({ k: "zap", x: ev.x, y: ev.y, x2: ev.x2, y2: ev.y2, t: 0, d: .25, col: "#6BE36B" }); break;
       case "morph": for (let i = 0; i < 8; i++) fx.push({ k: "part", x: ev.x, y: ev.y, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, t: 0, d: .6, col: "#FF8FC2" }); break;
@@ -394,7 +411,7 @@ const GAME = (() => {
         c.fillStyle = "#FFE14D"; c.font = `${cs * .3}px sans-serif`; c.textAlign = "center"; c.fillText("✦", (px(o.x) + px(synFocus.x)) / 2, (py(o.y) + py(synFocus.y)) / 2 + cs * .1); } c.setLineDash([]); }
     for (const f of frogs){ let hy = 0, hs = 1, hx = 0; if (f.born != null){ const k = (time - f.born) / .45; if (k < 1){ hy = -Math.sin(k * Math.PI) * cs * .7; hs = .7 + .3 * k; } else f.born = null; }
       if (f.hop){ const k = (time - f.hop.t) / .5; if (k < 1){ hx = (f.hop.from[0] - f.x) * cs * (1 - k); hy = (f.hop.from[1] - f.y) * cs * (1 - k) - Math.sin(k * Math.PI) * cs * .9; } else f.hop = null; }
-      RND.frog(c, f.t, px(f.x) + hx, py(f.y) + hy, cs * .9 * hs, { time, ph: f.id, anim: f.anim, face: f.face, lvl: f.hero ? null : f.lvl, tier: f.tier, path: f.path, ...(f.hero ? { outfit: META.data().outfit } : META.look(f.t)) });
+      drawFrog(f, px(f.x) + hx, py(f.y) + hy, cs * .9 * hs);
       if (f.hero){ const bx = px(f.x) + hx + cs * .34, by = py(f.y) + hy - cs * .34; RND.circ(c, bx, by, cs * .17, "#FF9A3D"); c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.arc(bx, by, cs * .17, 0, 7); c.stroke();
         c.fillStyle = "#fff"; c.font = `700 ${cs * .2}px Fredoka, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(f.hl, bx, by + 1); c.textBaseline = "alphabetic";
         if (f.hl < HERO.max){ c.strokeStyle = "rgba(43,33,64,.25)"; c.lineWidth = 3; c.beginPath(); c.arc(px(f.x) + hx, py(f.y) + hy + cs * .43, cs * .22, Math.PI * .15, Math.PI * .85); c.stroke();
@@ -403,13 +420,23 @@ const GAME = (() => {
         for (let r = 1; r <= 3; r++){ c.beginPath(); for (let k = 0; k <= 8; k++){ const a = k / 8 * 6.283, rr = cs * .16 * r; k ? c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : c.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.stroke(); } }
       for (const g of f.gl){ RND.frog(c, "volante", px(g.x), py(g.y), cs * .42, { time, face: Math.cos(g.a) > 0 ? -1 : 1 }); } }
     // langues (sous les insectes)
-    for (const e of fx) if (e.k === "tongue"){ const fx0 = px(e.f.x), fy0 = py(e.f.y) - cs * .05, k = 1 - Math.abs(e.t / e.d * 2 - 1), tx = fx0 + (px(e.x) - fx0) * k, ty = fy0 + (py(e.y) - fy0) * k;
+    for (const e of fx) if (e.k === "tongue"){ const fx0 = px(e.f.x), fy0 = py(e.f.y) - cs * .05, k = 1 - Math.abs(e.t / e.d * 2 - 1), tx = fx0 + (px(e.x) - fx0) * k, ty = fy0 + (py(e.y) - fy0) * k, fm = formOf(e.f);
+      if (fm === "rainetteA"){ const pts = []; for (let i = 0; i <= 6; i++){ const q = i / 6, o = i && i < 6 ? (RND.hash(i, Math.floor(time * 40)) - .5) * cs * .5 : 0; pts.push([fx0 + (px(e.x) - fx0) * q, fy0 + (py(e.y) - fy0) * q + o]); }
+        c.globalAlpha = 1 - e.t / e.d * .6; c.strokeStyle = "#FFE14D"; c.lineWidth = cs * .1; c.lineJoin = "round"; c.beginPath(); pts.forEach(([a, b], i) => i ? c.lineTo(a, b) : c.moveTo(a, b)); c.stroke(); c.strokeStyle = "#fff"; c.lineWidth = cs * .035; c.stroke(); c.globalAlpha = 1; continue; }
+      if (fm === "rainetteB"){ c.strokeStyle = "rgba(255,46,77,.9)"; c.lineWidth = cs * .05; c.beginPath(); c.moveTo(fx0, fy0); c.lineTo(px(e.x), py(e.y)); c.stroke(); RND.circ(c, tx, ty, cs * .12, "#FF6F95"); RND.circ(c, px(e.x), py(e.y), cs * .07 * (1 - k * .5), "#FF2E4D"); continue; }
+      if (fm === "ouaouaronA"){ for (let i = 0; i < 3; i++){ c.globalAlpha = .6 * k; c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.arc(px(e.x), py(e.y), cs * (.2 + i * .15) * (1 - k * .5), time * 8 + i, time * 8 + i + 4); c.stroke(); } c.globalAlpha = 1; }
+      if (fm === "ouaouaronB"){ c.strokeStyle = "#FF6F95"; c.lineWidth = cs * .1; c.lineCap = "round"; c.beginPath(); c.moveTo(fx0, fy0); c.lineTo(tx, ty); c.stroke(); const a = Math.atan2(ty - fy0, tx - fx0);
+        c.fillStyle = "#9AA2AC"; c.beginPath(); c.moveTo(tx + Math.cos(a) * cs * .2, ty + Math.sin(a) * cs * .2); c.lineTo(tx + Math.cos(a + 2.4) * cs * .14, ty + Math.sin(a + 2.4) * cs * .14); c.lineTo(tx + Math.cos(a - 2.4) * cs * .14, ty + Math.sin(a - 2.4) * cs * .14); c.closePath(); c.fill(); continue; }
       c.strokeStyle = "#FF6F95"; c.lineWidth = e.big ? cs * .14 : cs * .08; c.lineCap = "round"; c.beginPath(); c.moveTo(fx0, fy0); c.lineTo(tx, ty); c.stroke(); RND.circ(c, tx, ty, e.big ? cs * .11 : cs * .07, "#FF8FB0"); }
     // insectes : sol puis volants
     const bugs = S.bugs.slice().sort((a, b) => (a.fly - b.fly) || a.y - b.y);
     for (const e of bugs){ if (e.y < -.6) continue; RND.bug(c, e, px(e.x), py(e.y), cs, time); }
     // tirs
-    for (const s of S.shots){ RND.circ(c, px(s.x), py(s.y), cs * .1, s.k === "spit" ? "#4FD15F" : "#9EF0FF"); RND.circ(c, px(s.x) - 2, py(s.y) - 2, cs * .04, "rgba(255,255,255,.8)"); }
+    for (const s of S.shots){ const fm = formOf(s.f), x = px(s.x), y = py(s.y);
+      if (fm === "verreB"){ c.save(); c.translate(x, y); c.rotate(time * 12); c.fillStyle = "rgba(255,255,255,.9)"; c.fillRect(-cs * .07, -cs * .12, cs * .14, cs * .22); c.fillStyle = "#C6F23A"; c.fillRect(-cs * .06, -cs * .02, cs * .12, cs * .11); c.restore(); continue; }
+      if (fm === "dendrobateB"){ for (let i = 0; i < 4; i++) RND.circ(c, x + Math.cos(time * 9 + i * 1.6) * cs * .08, y + Math.sin(time * 9 + i * 1.6) * cs * .08, cs * .06, "#FF8FD2"); continue; }
+      const col = fm === "verreA" ? "#BFE6FF" : fm === "dendrobateA" ? "#8E5FE0" : s.k === "spit" ? "#4FD15F" : "#9EF0FF";
+      RND.circ(c, x, y, cs * (fm === "dendrobateA" ? .15 : .1), col); RND.circ(c, x - 2, y - 2, cs * .04, "rgba(255,255,255,.8)"); }
     // météo et héron
     if (S.evt){ const k = S.evt.k, a = Math.min(1, S.evt.t / 2, (S.evt.max - S.evt.t) / 1.5);
       if (k === "rain"){ c.strokeStyle = `rgba(200,230,255,${.5 * a})`; c.lineWidth = 1.5; for (let i = 0; i < 70; i++){ const x = (RND.hash(i, 1) * R.W + time * 40) % R.W, y = (RND.hash(i, 2) * R.H + time * 600) % R.H; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 4, y + 14); c.stroke(); } }
@@ -433,7 +460,8 @@ const GAME = (() => {
       else if (e.k === "heronhit"){ c.globalAlpha = 1 - k; c.fillStyle = "#FFFFFF"; c.fillRect(R.ox, py(e.y) - cs * .45, cs * 9, cs * .9); c.globalAlpha = 1; }
       else if (e.k === "txt"){ c.globalAlpha = 1 - k * k; c.fillStyle = e.col; c.font = `700 ${e.big ? cs * .4 : cs * .3}px Fredoka, sans-serif`; c.textAlign = "center"; c.strokeStyle = "rgba(43,33,64,.8)"; c.lineWidth = 3; const yy = py(e.y) - k * cs * .6; c.strokeText(e.s, px(e.x), yy); c.fillText(e.s, px(e.x), yy); c.globalAlpha = 1; }
       else if (e.k === "ring"){ c.globalAlpha = 1 - k; c.strokeStyle = e.col; c.lineWidth = 4; c.beginPath(); c.arc(px(e.x), py(e.y), Math.max(1, e.r * cs * (.4 + k * .6)), 0, 7); c.stroke(); c.globalAlpha = 1; }
-      else if (e.k === "chain"){ c.strokeStyle = "#FFB15C"; c.lineWidth = 3; c.beginPath(); c.moveTo(px(e.f.x), py(e.f.y)); e.pts.forEach(p => c.lineTo(px(p[0]), py(p[1]))); c.stroke(); }
+      else if (e.k === "crack"){ c.globalAlpha = 1 - k; c.strokeStyle = "#2B2140"; c.lineWidth = 2; for (let i = 0; i < 5; i++){ const a = i * 1.25; c.beginPath(); c.moveTo(px(e.x), py(e.y)); c.lineTo(px(e.x) + Math.cos(a) * cs * .5, py(e.y) + Math.sin(a) * cs * .3); c.stroke(); } c.globalAlpha = 1; }
+      else if (e.k === "chain"){ const hawk = formOf(e.f) === "volanteB"; c.strokeStyle = hawk ? "#FFC21A" : "#FFB15C"; c.lineWidth = hawk ? 6 : 3; c.beginPath(); c.moveTo(px(e.f.x), py(e.f.y)); e.pts.forEach(p => c.lineTo(px(p[0]), py(p[1]))); c.stroke(); }
       else if (e.k === "zap"){ c.globalAlpha = 1 - k; c.strokeStyle = e.col || "#FFB15C"; c.lineWidth = 2; c.beginPath(); c.moveTo(px(e.x), py(e.y)); c.lineTo(px(e.x2), py(e.y2)); c.stroke(); c.globalAlpha = 1; }
       else if (e.k === "dirt"){ for (let j = 0; j < 5; j++){ c.globalAlpha = 1 - k; RND.circ(c, px(e.x) + Math.cos(j * 1.3) * cs * .3 * k, py(e.y) - Math.sin(j * 1.3) * cs * .3 * k, cs * .06, "#8A6236"); } c.globalAlpha = 1; } }
     if (flash > 0){ flash -= dt || .016; c.globalAlpha = Math.max(0, flash); c.fillStyle = "#FFFFFF"; c.fillRect(-10, -10, R.W + 20, R.H + 20); c.globalAlpha = 1; }

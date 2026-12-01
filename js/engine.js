@@ -359,7 +359,7 @@ const ENG = (() => {
         if (frz) e.frz = Math.max(e.frz, st.freeze * (e.B.boss ? .3 : e.B.mini ? .5 : 1));
         if (st.vuln) e.vuln = { m: st.vuln, ar: st.armorRed, t: 3 }; });
     }
-    S.ev.push({ k: s.k === "spit" ? "splat" : "goo", x: s.tx, y: s.ty, r: R });
+    S.ev.push({ k: s.k === "spit" ? "splat" : "goo", x: s.tx, y: s.ty, r: R, f: s.f });
   }
 
   /* ---- pas de simulation ---- */

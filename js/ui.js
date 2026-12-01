@@ -298,7 +298,7 @@ const UI = (() => {
           return `<div class="node${own ? " own" : pre ? "" : " lock"}"><b>${title}</b><small>${d}</small>${own ? `<span class="owned">✓</span>` : `<button class="buy${!pre || D.gal < cost ? " off" : ""}" data-up="${t}.${step}">${pre ? "" : "🔒 "}${ICON.pebble}${cost}</button>`}</div>`; };
         return `<div class="tree"><div class="th"><img src="${RND.frogIcon(t, 64, META.look(t))}" alt=""><b>${F.n}</b></div>
           <div class="row">${cell("c1", "Amélioration 1", F.lv[0].d)}${cell("c2", "Amélioration 2", F.lv[1].d)}</div>
-          <div class="paths"><div class="pa"><i class="pA">${F.A.n}</i>${cell("A1", "Voie A · 1", F.A.t[0].d)}${cell("A2", "Voie A · 2", F.A.t[1].d)}</div><div class="pa"><i class="pB">${F.B.n}</i>${cell("B1", "Voie B · 1", F.B.t[0].d)}${cell("B2", "Voie B · 2", F.B.t[1].d)}</div></div></div>`; }).join("")
+          <div class="paths"><div class="pa"><i class="pA"><img class="fpi" src="${EVOLVE.forms.icon(t, "A", 2, 88)}" alt="">${F.A.n}</i>${cell("A1", "Voie A · 1", F.A.t[0].d)}${cell("A2", "Voie A · 2", F.A.t[1].d)}</div><div class="pa"><i class="pB"><img class="fpi" src="${EVOLVE.forms.icon(t, "B", 2, 88)}" alt="">${F.B.n}</i>${cell("B1", "Voie B · 1", F.B.t[0].d)}${cell("B2", "Voie B · 2", F.B.t[1].d)}</div></div></div>`; }).join("")
         + `<p class="note">Une amélioration débloquée ici se paie ensuite en rosée pendant les niveaux.</p>`;
     } else if (shopTab === "bonus"){
       h = Object.entries(BONUSES).map(([k, B]) => { const lv = D.bonus[k], max = lv >= B.max;

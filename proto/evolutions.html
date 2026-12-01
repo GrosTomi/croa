@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Croâ Défense · Évolutions des grenouilles</title>
+<style>
+@font-face { font-family: Fredoka; src: url(fonts/fredoka.woff2) format("woff2"); font-weight: 300 700; }
+:root { --ink: #2B2140; --ink2: #6B5F86; --cream: #FFF8EA; --pond: #5DB7A4; --a: #FF5C8A; --b: #5C8BFF; }
+* { box-sizing: border-box; } body { margin: 0; font-family: Fredoka, system-ui, sans-serif; color: var(--ink); background: var(--cream); }
+header { background: var(--pond); color: #fff; padding: 22px 20px 18px; } header h1 { margin: 0; font-size: 28px; } header p { margin: 6px 0 0; max-width: 70ch; line-height: 1.4; opacity: .95; }
+main { padding: 12px; max-width: 1200px; margin: 0 auto; }
+.frog { background: #fff; border-radius: 22px; padding: 14px; margin: 14px 0; box-shadow: 0 4px 0 rgba(43,33,64,.1); }
+.frog h2 { margin: 0 0 2px; font-size: 22px; } .frog .role { color: var(--ink2); font-size: 14px; }
+.row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.cell { border-radius: 16px; background: #EAF6F2; padding: 6px 4px 8px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+.cell.A { background: #FFE8EF; } .cell.B { background: #E6EEFF; }
+.cell canvas { width: 100%; aspect-ratio: 1; display: block; }
+.cell b { font-size: 13px; } .cell small { font-size: 11px; color: var(--ink2); line-height: 1.25; margin-top: 2px; }
+.paths { display: grid; grid-template-columns: 3fr 2fr 2fr; gap: 8px; margin-top: 8px; font-size: 13px; font-weight: 600; }
+.paths span { border-radius: 10px; padding: 4px 8px; } .paths .pa { background: #FFE8EF; color: #C42F52; } .paths .pb { background: #E6EEFF; color: #2A5FD0; } .paths .pc { background: #EAF6F2; color: #2E7A6A; }
+@media (max-width: 760px){ .row { grid-template-columns: repeat(4, minmax(0, 1fr)); } .paths { display: none; } .cell small { display: none; } }
+</style></head>
+<body>
+<header><h1>Évolutions des grenouilles · proposition</h1><p>Chaque grenouille change d'apparence à chaque amélioration : petits accessoires pour les 2 améliorations classiques, puis une vraie transformation (couleur, silhouette, effets) qui dépend de la voie choisie. La voie A est sur fond rose, la voie B sur fond bleu. Rien n'est encore dans le jeu.</p></header>
+<main id="m"></main>
+<script src="js/data.js"></script><script src="js/render.js"></script><script src="proto/evo.js"></script>
+<script>
+const m = document.getElementById("m"), cells = [];
+FROG_ORDER.forEach(t => { const F = FROGS[t], d = document.createElement("section"); d.className = "frog";
+  d.innerHTML = `<h2>${F.n}</h2><div class="role">${F.role}</div><div class="paths"><span class="pc">Améliorations classiques</span><span class="pa">Voie A · ${F.A.n}</span><span class="pb">Voie B · ${F.B.n}</span></div><div class="row"></div>`;
+  const row = d.querySelector(".row");
+  STAGES.forEach((st, k) => { const cell = document.createElement("div"); cell.className = "cell" + (st.p ? " " + st.p : ""); const cv = document.createElement("canvas"); cv.width = cv.height = 240;
+    cell.appendChild(cv); cell.insertAdjacentHTML("beforeend", `<b>${st.p ? (st.p === "A" ? F.A.n : F.B.n) + " " + st.tier : st.h}</b><small>${k ? IDEAS[t][k - 1] : "Apparence actuelle"}</small>`); row.appendChild(cell); cells.push({ cv, t, st }); });
+  m.appendChild(d); });
+function loop(now){ const time = now / 1000; for (const o of cells){ const c = o.cv.getContext("2d"); c.clearRect(0, 0, 240, 240); drawEvo(c, o.t, o.st, 120, 138, 150, time); } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script></body></html>

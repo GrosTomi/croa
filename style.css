@@ -322,3 +322,11 @@ header.top { position: relative; background: linear-gradient(#6CC4B0, var(--pond
 .outfits button { background: #fff; border-radius: 14px; padding: 6px; box-shadow: 0 2px 0 rgba(43,33,64,.1); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; }
 .outfits button img { width: 64px; height: 64px; } .outfits button.on { outline: 3px solid var(--leaf); } .outfits button.lock { opacity: .55; } .outfits button small { font-weight: 400; color: var(--ink2); font-size: 11px; line-height: 1.2; }
 .diff button.relax.on { background: #6FB7E8; box-shadow: 0 3px 0 #3E86B8; }
+
+/* barre des grenouilles : toutes visibles, sans défilement */
+#bar { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 6px; overflow: visible; }
+#bar .fcard { width: auto; min-width: 0; max-width: 92px; justify-self: stretch; }
+#bar.two .fcard { height: 60px; border-radius: 14px; }
+#bar.two .fcard img { width: 40px; height: 40px; }
+#bar.two .fcard .pr { font-size: 12px; margin-top: -3px; } #bar.two .fcard .pr .ic { width: 12px; height: 12px; }
+#bar.two .fcard.hero .xp { bottom: 3px; height: 3px; }

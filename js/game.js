@@ -60,6 +60,9 @@ const GAME = (() => {
       b.addEventListener("pointerdown", e => { e.preventDefault(); startDrag(t, e); });
       bar.appendChild(b);
     });
+    // toutes les cartes visibles sans défiler : une ligne si elles tiennent, sinon deux
+    const n = bar.children.length, perRow = Math.max(1, Math.floor((innerWidth - 16 + 6) / (58 + 6))), cols = n <= perRow ? n : Math.ceil(n / 2);
+    bar.style.setProperty("--cols", cols); bar.classList.toggle("two", n > cols);
     // pouvoirs
     const pw = $("powers"); pw.innerHTML = "";
     if (S.powOn) POWER_ORDER.forEach(k => { const P = POWERS[k], b = document.createElement("button"); b.className = "pw"; b.dataset.k = k; b.setAttribute("aria-label", P.n);
@@ -468,7 +471,7 @@ const GAME = (() => {
         if (sel.hero){ const need = HERO.need(sel.hl), bar = m.querySelector(".xpbar i"), xt = $("fmXp"), hop = $("fmHop"); if (bar) bar.style.width = (sel.hl >= HERO.max ? 100 : Math.round(sel.xp / need * 100)) + "%";
           if (xt && sel.hl < HERO.max) xt.textContent = `${Math.floor(sel.xp)} / ${need} expérience · chaque insecte mangé en rapporte`; if (hop && sel.mv > 0) hop.textContent = `Sauter (${Math.ceil(sel.mv)} s)`; } } }
   }
-  addEventListener("resize", () => { if (S){ layout(); placeMenu(); placeUndo(); } });
+  addEventListener("resize", () => { if (S){ buildBar(); layout(); placeMenu(); placeUndo(); hudCache = {}; updateHud(true); } });
   document.addEventListener("visibilitychange", () => { if (document.hidden && S && S.state === "play" && !paused && !UI.busy()) pauseMenu(); });
 
   return { start, quit, layout, cellPx: (x, y) => ({ x: px(x), y: py(y), cs: R.cs }), setSpeed: v => { speed = v; }, get S(){ return S; }, get running(){ return running; } };

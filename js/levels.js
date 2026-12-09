@@ -37,7 +37,7 @@ const LEVELS = [
 { n: "Brume du soir", d: "La brume réduit la portée de toutes les grenouilles de 15 %.",
   paths: [P("8,-1 8,2 1,2 1,4 7,4 7,7 1,7 1,10 5,10 5,11")], dark: .85,
   pool: POOL("fourmi:1:4 mouche:1:5 scarabee:3:4"), minis: ["grosScarabee", "guepe"], hp: 1.15, ch: { k: "perfect" } },
-{ n: "Le Général Bousier", d: "Niveau de chef : 50 vagues, deux entrées. Le Général Bousier attend à la fin.",
+{ n: "Le Général Bousier", d: "Niveau de chef, deux entrées. Le Général Bousier attend à la fin.",
   paths: [P("1,-1 1,7 4,7 4,11"), P("7,-1 7,3 4,3 4,11")], block: C("0,11 8,11 8,8"),
   pool: POOL("fourmi:1:6 mouche:2:4 scarabee:3:4"), minis: ["grosScarabee", "guepe"], boss: "bousier", waves: 50, hp: 1.0, ch: { k: "maxFrogs", n: 14 } },
 
@@ -60,7 +60,7 @@ const LEVELS = [
 { n: "Le vieux tronc", d: "Trois ponts : le chemin se croise lui-même.",
   paths: [P("1,-1 1,9 7,9 7,2 0,2 0,5 8,5 8,11")],
   pool: POOL("fourmi:1:5 mouche:1:4 moustique:3:3 scarabee:3:4 phasme:6:2"), minis: ["mante", "grosScarabee"], hp: 1.3, ch: { k: "maxFrogs", n: 11 } },
-{ n: "Nid de guêpes", d: "Des guêpes toutes les 5 vagues !",
+{ n: "Nid de guêpes", d: "Des guêpes très souvent !",
   paths: [P("4,-1 4,3 0,3 0,8 8,8 8,11")], air: P("4,-1 4,11 8,11"), miniEvery: 5,
   pool: POOL("fourmi:1:5 mouche:1:5 moustique:2:4 scarabee:4:3"), minis: ["guepe"], hp: 1.25, ch: { k: "types", n: 4 } },
 { n: "Le cœur de la forêt", d: "Une spirale serrée autour du nid, et les volants plongent droit dessus.",
@@ -69,7 +69,7 @@ const LEVELS = [
 { n: "Trois sentiers", d: "Trois chemins se partagent les insectes.",
   paths: [P("4,-1 4,1 0,1 0,9 4,9 4,11"), P("4,-1 4,9 4,11"), P("4,-1 4,1 8,1 8,9 4,9 4,11")], split: 1, block: C("2,5 6,5"),
   pool: POOL("fourmi:1:5 mouche:1:4 moustique:2:3 scarabee:3:4 phasme:5:2"), minis: ["guepe", "mante"], hp: 1.35, ch: { k: "noSell" } },
-{ n: "Le Grand Frelon", d: "Niveau de chef : 50 vagues. L'éclaireur de la Reine fonce par la canopée.",
+{ n: "Le Grand Frelon", d: "Niveau de chef. L'éclaireur de la Reine fonce par la canopée.",
   paths: [P("0,-1 0,4 8,4 8,7 2,7 2,11")], air: P("6,-1 6,11 2,11"), block: C("4,1 4,10"),
   pool: POOL("fourmi:1:5 mouche:1:5 moustique:2:4 scarabee:3:4 phasme:6:2"), minis: ["guepe", "mante", "grosScarabee"], boss: "frelon", waves: 50, hp: 1.25, ch: { k: "maxFrogs", n: 15 } },
 
@@ -101,7 +101,7 @@ const LEVELS = [
 { n: "Grande récolte", d: "Trois chemins, trois fois plus d'insectes à surveiller.",
   paths: [P("0,-1 0,10 4,10 4,11"), P("4,-1 4,11"), P("8,-1 8,10 4,10 4,11")], split: 1,
   pool: POOL("fourmi:1:7 chenille:1:4 mouche:2:3 moustique:3:3 scarabee:3:4 phasme:6:2"), minis: ["grosScarabee", "guepe", "mante"], hp: 1.55, dens: 1.4, ch: { k: "types", n: 4 } },
-{ n: "Le retour du Général", d: "Niveau de chef : 50 vagues. Le Général Bousier revient, plus en colère que jamais.",
+{ n: "Le retour du Général", d: "Niveau de chef. Le Général Bousier revient, plus en colère que jamais.",
   paths: [P("0,-1 0,3 8,3 8,7 2,7 2,11 4,11")],
   pool: POOL("fourmi:1:7 chenille:1:4 mouche:2:3 moustique:3:3 scarabee:3:4 phasme:5:2"), minis: ["grosScarabee", "guepe", "mante"], boss: "bousier", waves: 50, hp: 1.45, dens: 1.05, ch: { k: "maxFrogs", n: 16 } },
 
@@ -130,10 +130,10 @@ const LEVELS = [
 { n: "La salle des alvéoles", d: "Des guêpes soldats sortent des alvéoles.",
   paths: [P("4,-1 4,2 0,2 0,6 8,6 8,10 4,10 4,11")], tun: R(1, 6, 3, 6), dark: .85, bonus: [[2, 4, "range"], [6, 8, "range"]],
   pool: POOL("fourmi:1:4 soldat:1:5 scarabee:2:4 courtiliere:3:3 moustique:3:3"), minis: ["guepe", "mante"], hp: 1.8, ch: { k: "maxFrogs", n: 12 } },
-{ n: "Les gardes de la Reine", d: "Des mini-chefs toutes les 5 vagues.",
+{ n: "Les gardes de la Reine", d: "Des mini-chefs très souvent.",
   paths: [P("0,-1 0,4 4,4 4,8 8,8 8,11"), P("8,-1 8,4 4,4")], tun: R(4, 5, 4, 7), dark: .85, miniEvery: 5, bonus: [[2, 6, "range"], [6, 2, "range"]],
   pool: POOL("fourmi:1:4 soldat:1:4 scarabee:2:4 courtiliere:2:4 phasme:4:2 moustique:3:3"), minis: ["grosScarabee", "guepe", "mante"], hp: 1.75, ch: { k: "types", n: 5 } },
-{ n: "La Reine Frelon", d: "Le combat final : 50 vagues dans la ruche géante. La Reine envoie ses soldats.",
+{ n: "La Reine Frelon", d: "Le combat final dans la ruche géante. La Reine envoie ses soldats.",
   paths: [P("4,-1 4,1 0,1 0,5 8,5 8,9 2,9 2,11 4,11")], air: P("8,-1 8,4 4,4 4,11"), tun: R(1, 5, 3, 5), dark: .85, bonus: [[2, 3, "range"], [6, 7, "range"], [6, 2, "dmg"]],
   pool: POOL("fourmi:1:5 soldat:1:4 scarabee:2:4 courtiliere:2:4 phasme:4:2 moustique:3:3 chenille:5:2"), minis: ["grosScarabee", "guepe", "mante"], boss: "reine", waves: 50, hp: 1.6, ch: { k: "maxFrogs", n: 18 } }
 ];
@@ -173,5 +173,12 @@ LEVELS.forEach((L, i) => {
   if (i >= 30 && i <= 37) ch.push({ k: "cavein", w: 9, w2: 18 });
   if (i === 39) ch.push({ k: "cavein", w: 15, w2: 35 });
 });
+// niveaux courts pour le téléphone : chaque vague « vaut » plusieurs vagues de la version longue (L.scale),
+// le niveau garde la même progression (nouveaux insectes, mini-chefs, chef final) en moins de temps
+const SHORT_WAVES = [10, 10, 12, 12, 13, 13, 14, 14, 15, 20,   12, 13, 13, 14, 14, 15, 15, 16, 16, 22,
+                     14, 14, 15, 15, 16, 16, 16, 17, 17, 24,   15, 15, 16, 16, 17, 17, 18, 18, 18, 25];
+LEVELS.forEach((L, i) => { const long = L.waves || 25, w = SHORT_WAVES[i]; L.longWaves = long; L.waves = w; L.scale = long / w;
+  L.changes0 = L.changes.map(c => ({ ...c }));
+  L.changes = L.changes.map(c => { const o = { ...c }; for (const k of ["w", "w2"]) if (o[k]) o[k] = Math.max(3, Math.round(o[k] / L.scale)); if (o.every) o.every = Math.max(2, Math.round(o.every / L.scale)); return o; }); });
 LEVELS.forEach((L, i) => { L.i = i; L.w = Math.floor(i / 10); L.k = i % 10; L.waves = L.waves || 25; L.dens = L.dens || 1; L.reach = L.reach || 1;
   L.block = L.block || []; L.bonus = L.bonus || []; L.slow = L.slow || []; L.tun = L.tun || []; L.slowF = L.slowF || .6; L.dark = L.dark || 1; L.seed = 1000 + i * 37; });

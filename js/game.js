@@ -3,6 +3,7 @@
 const GAME = (() => {
   const $ = id => document.getElementById(id);
   const cv = $("cv"), c = cv.getContext("2d");
+  let lastDraw = 0; const UI_Z = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gz")) || 1;
   let S = null, LV = null, idx = 0, R = null, bgc = null, running = false, paused = false, speed = 1, raf = 0, lastT = 0, acc = 0;
   let leakBy = {}, plan = [], lastBuild = null, autoT = 0, sel = null, leapPick = false, drag = null, fx = [], shake = 0, nestFlash = 0, time = 0, endlessSnap = null, adDew = false, tutStep = -1, tutCell = null, hudCache = {};
   let mode = "normal", startOpts = {}, daily = null, slow = 0, flash = 0, pvWave = -1, chal = null;
@@ -23,13 +24,25 @@ const GAME = (() => {
   const fmt = n => Math.floor(n).toLocaleString("fr-FR");
 
   /* ---------- mise en page ---------- */
+  // petits téléphones : bas d'écran compact pour laisser plus de place au terrain
+  const isCompact = () => innerHeight < 760 && innerWidth < 600;
+  let Z = { k: 1, x: 0, y: 0 }, R0 = null;   // zoom à deux doigts (k = grossissement, x/y = décalage)
   function layout(){
+    $("game").classList.toggle("compact", isCompact());
     const W = innerWidth, H = innerHeight, dpr = Math.min(META.data().set.lite ? 1.25 : 2.5, devicePixelRatio || 1);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px";
-    const top = ($("hud").offsetHeight || 64) + 6, bot = ($("bottom").offsetHeight || 150) + 6;
+    const top = ($("hud").getBoundingClientRect().height || 64) + 6, bot = ($("bottom").getBoundingClientRect().height || 150) + 6;
     const cs = Math.min(W / 9.5, (H - top - bot) / 12.6), ox = (W - cs * 9) / 2, oy = top + (H - top - bot - cs * 12) / 2;
-    R = { W, H, dpr, cs, ox, oy };
-    if (S) bgc = RND.background(S, LV, WORLDS[LV.w].theme, R);
+    R0 = { W, H, dpr, cs, ox, oy, top, bot }; applyZoom();
+  }
+  function applyZoom(regen = true){
+    const b = R0, k = Z.k, cs = b.cs * k, gw = cs * 9, gh = cs * 12;
+    // le terrain zoomé reste dans la zone de jeu
+    const minX = Math.min(b.ox, b.W - gw - b.ox), maxX = Math.max(b.ox, b.W - gw - b.ox), minY = Math.min(b.oy, b.H - b.bot - gh), maxY = Math.max(b.oy, b.top);
+    const ox = Math.max(minX, Math.min(maxX, b.ox - (gw - b.cs * 9) / 2 + Z.x)), oy = Math.max(minY, Math.min(maxY, b.oy - (gh - b.cs * 12) / 2 + Z.y));
+    Z.x = ox - (b.ox - (gw - b.cs * 9) / 2); Z.y = oy - (b.oy - (gh - b.cs * 12) / 2);
+    R = { W: b.W, H: b.H, dpr: b.dpr, cs, ox, oy };
+    if (S && regen) bgc = RND.background(S, LV, WORLDS[LV.w].theme, R);
   }
   const px = x => R.ox + (x + .5) * R.cs, py = y => R.oy + (y + .5) * R.cs;
   const cellAt = (cx, cy) => ({ x: Math.floor((cx - R.ox) / R.cs), y: Math.floor((cy - R.oy) / R.cs) });
@@ -40,7 +53,8 @@ const GAME = (() => {
     if (daily){ const dl = META.dailyLevel(daily); LV = dl.L; S = ENG.create(LV, dl.opts); }
     else if (mode === "sandbox"){ LV = { ...LEVELS[i], waves: 9999, ch: null }; S = ENG.create(LV, { ...META.engineOpts(i), hero: true, powers: true, unlocked: () => true, tad: 99 }); S.dew = 999999; }
     else { LV = LEVELS[i]; S = ENG.create(LV, { ...META.engineOpts(i), ...(chal ? META.chalOpts(chal) : {}), hard: mode === "hard", ...(mode === "relaxed" ? { hpMul: .8, relaxed: true } : {}) }); }
-    powPick = heroPick = false; hideUndo(); setHand(null);
+    powPick = heroPick = false; hideUndo(); setHand(null); Z = { k: 1, x: 0, y: 0 };
+    savedAt = -1; if (!opts.resume) clearResume();
     if (adDew) S.dew += 100; leakBy = {}; autoT = 0; plan = (opts.plan || []).map(p => ({ ...p })); tutStep = -1; tutCell = null; slow = 0; flash = 0; pvWave = -1;
     const Dset = META.data().set; sel = null; leapPick = false; drag = null; fx = []; paused = false; speed = Math.min(Dset.speed || 1, META.data().speed3 ? 3 : 2); endlessSnap = null; hudCache = {};
     document.body.classList.add("ingame"); $("game").classList.add("on");
@@ -54,8 +68,32 @@ const GAME = (() => {
       if (mode === "hard") banner("Mode difficile : insectes +60 % de vie", "boss"); if (daily) banner(daily.kind ? daily.rule.n : `Niveau du jour · ${daily.rule.n}`, ""); if (mode === "relaxed") banner("Mode détendu : insectes −20 % de vie, 2 étoiles au plus", "");
       if (chal) banner(`Défi du marais · ${META.heatOf(chal)} 🔥`, "boss"); if (plan.length) banner("Touche une grenouille transparente pour la reposer", "");
       if (mode === "sandbox"){ banner("Bac à sable : rosée illimitée, tout est débloqué", ""); return; } intros(); };
+    if (opts.resume){ applyResume(opts.resume); intros(); return; }
     if (mode !== "sandbox" && st && st.before && !D.story[st.before]){ D.story[st.before] = 1; META.save(); UI.say(STORY[st.before], afterStory); } else afterStory();
   }
+  /* ---------- reprise d'une partie interrompue (appel, app fermée…) ----------
+     L'état est enregistré au début de chaque vague (aucun insecte sur le terrain) */
+  const RES_KEY = "croa-reprise-v1", RES_SKIP = new Set(["L", "opt", "paths", "air", "ev", "bugs", "shots", "queue", "puddles", "grid", "frogs", "hero", "closed", "heron"]);
+  let savedAt = -1;
+  const canResume = () => mode === "normal" || mode === "hard" || mode === "relaxed" || mode === "chal";
+  function saveResume(){ if (!S || !canResume()) return;
+    try{ const st = {}; for (const k in S) if (!RES_SKIP.has(k)) st[k] = S[k];
+      st.closed = [...S.closed]; st.grid = S.grid.map(r => r.map(c => ({ ...c, frog: null })));
+      if (st.warn) st.warn = { ...st.warn, moved: undefined };
+      const frogs = S.frogs.map(f => { const o = {}; for (const k in f){ const v = f[k]; if (v && typeof v === "object" && (v.B || v.segs || v.pts && v.len != null || k === "tg" || k === "target")) continue; o[k] = v; } return o; });
+      const { plan, resume, ...opts } = startOpts || {};
+      localStorage.setItem(RES_KEY, JSON.stringify({ v: 1, idx, opts, mode, at: Date.now(), S: st, frogs, name: LV.n })); savedAt = S.wave; }catch(e){} }
+  function clearResume(){ savedAt = -1; try{ localStorage.removeItem(RES_KEY); }catch(e){} }
+  function pendingResume(){ try{ const r = JSON.parse(localStorage.getItem(RES_KEY) || "null"); if (!r || r.v !== 1 || Date.now() - r.at > 7 * 864e5 || !LEVELS[r.idx]) return null; return r; }catch(e){ return null; } }
+  function applyResume(r){
+    const st = r.S; for (const k in st) if (k !== "grid" && k !== "closed") S[k] = st[k];
+    S.closed = new Set(st.closed); S.grid = st.grid; S.frogs = r.frogs; S.hero = null;
+    for (const f of S.frogs){ S.grid[f.y][f.x].frog = f; if (f.hero) S.hero = f; f.born = null; f.hop = null; }
+    S.bugs = []; S.shots = []; S.queue = []; S.puddles = []; S.ev = []; S.state = "play"; savedAt = S.wave;
+    bgc = RND.background(S, LV, WORLDS[LV.w].theme, R); hudCache = {}; buildBar(); updateHud(true);
+    banner(`Partie reprise · vague ${S.wave + 1} prête`, ""); }
+  function resume(){ const r = pendingResume(); if (!r) return false; start(r.idx, { ...r.opts, resume: r }); return true; }
+
   function quit(){ running = false; cancelAnimationFrame(raf); document.body.classList.remove("ingame"); $("game").classList.remove("on"); closeMenu(); hideUndo(); setHand(null); powPick = heroPick = false; tutStep = -1;
     const tk = $("talk"); if (tk.classList.contains("on")){ tk.classList.remove("on"); tk.onclick = null; } S = null; }
 
@@ -72,7 +110,7 @@ const GAME = (() => {
       bar.appendChild(b);
     });
     // toutes les cartes visibles sans défiler : une ligne si elles tiennent, sinon deux
-    const n = bar.children.length, perRow = Math.max(1, Math.floor((innerWidth - 16 + 6) / (58 + 6))), cols = n <= perRow ? n : Math.ceil(n / 2);
+    const cw = isCompact() ? 48 : 58, n = bar.children.length, perRow = Math.max(1, Math.floor((innerWidth / UI_Z() - 16 + 6) / (cw + 6))), cols = n <= perRow ? n : Math.ceil(n / 2);
     bar.style.setProperty("--cols", cols); bar.classList.toggle("two", n > cols);
     // pouvoirs
     const pw = $("powers"); pw.innerHTML = "";
@@ -103,9 +141,24 @@ const GAME = (() => {
   addEventListener("pointermove", e => { if (drag) moveDrag(e); });
   addEventListener("pointerup", () => endDrag()); addEventListener("pointercancel", () => { drag = null; $("ghost").classList.remove("on"); });
 
+  /* ---------- zoom à deux doigts ---------- */
+  const touches = new Map(); let pinch = null, regenT = 0;
+  const pinchInfo = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  cv.addEventListener("pointerdown", e => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2 && S){ const p = pinchInfo(); pinch = { d: p.d, x: p.x, y: p.y, k: Z.k, zx: Z.x, zy: Z.y }; closeMenu(); } }, true);
+  addEventListener("pointermove", e => { if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!pinch || touches.size < 2 || !R0) return; const p = pinchInfo(), k = Math.max(1, Math.min(2.5, pinch.k * p.d / Math.max(20, pinch.d)));
+    // garde le point entre les deux doigts sous les doigts
+    const fx0 = (pinch.x - (R0.ox - (R0.cs * 9 * pinch.k - R0.cs * 9) / 2 + pinch.zx)) / (R0.cs * pinch.k), fy0 = (pinch.y - (R0.oy - (R0.cs * 12 * pinch.k - R0.cs * 12) / 2 + pinch.zy)) / (R0.cs * pinch.k);
+    Z.k = k; Z.x = p.x - fx0 * R0.cs * k - (R0.ox - (R0.cs * 9 * k - R0.cs * 9) / 2); Z.y = p.y - fy0 * R0.cs * k - (R0.oy - (R0.cs * 12 * k - R0.cs * 12) / 2);
+    if (Z.k < 1.04){ Z = { k: 1, x: 0, y: 0 }; }
+    const now = performance.now(); applyZoom(now - regenT > 90); if (now - regenT > 90) regenT = now; });
+  const endTouch = e => { touches.delete(e.pointerId); if (pinch && touches.size < 2){ pinch = null; applyZoom(true); } };
+  addEventListener("pointerup", endTouch); addEventListener("pointercancel", endTouch);
+
   /* ---------- toucher la carte ---------- */
   cv.addEventListener("pointerdown", e => {
-    if (!S || drag) return; const cl = cellAt(e.clientX, e.clientY);
+    if (!S || drag || touches.size > 1) return; const cl = cellAt(e.clientX, e.clientY);
     if (powPick){ const lx = (e.clientX - R.ox) / R.cs - .5, ly = (e.clientY - R.oy) / R.cs - .5; powPick = false;
       if (lx < -1 || ly < -1 || lx > 9 || ly > 12){ UI.toast("Vise sur la carte"); return; } if (ENG.power(S, "crapo", lx, ly)) UI.toast("👅 Langue de Grand-Crapo !"); return; }
     if (heroPick){ heroPick = false; if (ENG.moveHero(S, cl.x, cl.y)){ SND.play("place"); vib(15); } else UI.toast("Choisis un nénuphar libre"); return; }
@@ -219,7 +272,7 @@ const GAME = (() => {
     $("pHelp").onclick = () => UI.help(() => pauseMenu());
     if ($("pClear")) $("pClear").onclick = () => { S.frogs.slice().forEach(f => { S.grid[f.y][f.x].frog = null; }); S.frogs.length = 0; S.hero = null; hudCache._hl = null; closeMenu(); buildBar(); UI.closeModal(); paused = false; UI.toast("Terrain vidé"); };
     if ($("pKill")) $("pKill").onclick = () => { S.bugs.forEach(e => { e.dead = true; }); S.queue.length = 0; for (const n in S.waveInfo) S.waveInfo[n].left = 0; UI.closeModal(); paused = false; UI.toast("Insectes supprimés"); };
-    $("pQuit").onclick = () => { UI.closeModal(); if (mode === "sandbox"){ quit(); UI.show("map"); return; } if (!daily && !S.endless) sendStats(false); if (daily) dailyEnd(); else if (S.endless) endEndless(); else if (chal){ albumToast(META.finishChal(idx, S, false, chal).album); quit(); UI.show("map"); } else { albumToast(META.finishLevel(idx, S, false, mode === "hard").album); quit(); UI.show("map"); } };
+    $("pQuit").onclick = () => { UI.closeModal(); clearResume(); if (mode === "sandbox"){ quit(); UI.show("map"); return; } if (!daily && !S.endless) sendStats(false); if (daily) dailyEnd(); else if (S.endless) endEndless(); else if (chal){ albumToast(META.finishChal(idx, S, false, chal).album); quit(); UI.show("map"); } else { albumToast(META.finishLevel(idx, S, false, mode === "hard").album); quit(); UI.show("map"); } };
     $("pSnd").onchange = e => { D.set.sound = e.target.checked; SND.set("sound", D.set.sound); META.save(); };
     $("pMus").onchange = e => { D.set.music = e.target.checked; SND.set("music", D.set.music); META.save(); };
   }
@@ -279,7 +332,7 @@ const GAME = (() => {
     return out.slice(0, 2);
   }
   function endScreen(won, r){
-    paused = true; const stars = r.stars;
+    paused = true; const stars = r.stars; clearResume();
     if (!won) lastBuild = S.frogs.filter(f => !f.hero).map(f => ({ t: f.t, x: f.x, y: f.y, lvl: f.lvl, path: f.path, tier: f.tier, spot: f.spot, mode: f.mode }));
     const nextOk = won && !chal && !daily && (mode === "normal" || mode === "relaxed" || mode === "hard") && idx + 1 < LEVELS.length && META.levelOpen(idx + 1);
     const adv = won ? [] : advice();
@@ -312,6 +365,7 @@ const GAME = (() => {
       frogs: S.frogs.filter(f => !f.hero).length, hero: S.hero ? S.hero.hl : 0, powers: S.stats.powers || 0, heat: chal ? META.heatOf(chal) : 0 }); }
   const buildOf = () => S.frogs.map(f => [f.t, f.x, f.y, f.hero ? f.hl : f.lvl, f.path ? f.path + f.tier : ""]);
   function endEndless(){
+    clearResume();
     sendStats(true); const D = META.data(), L = LV, snap = endlessSnap || S.stats, st = S.stats;
     META.addStats({ kills: st.kills - snap.kills, flyKills: st.fly - snap.fly, armorKills: st.armor - snap.armor, bossKills: st.boss - snap.boss, built: st.built - snap.built, upgrades: st.upgrades - snap.upgrades, dewTotal: st.dewGot - snap.dewGot, waves: 0, endlessWaves: Math.max(0, S.cleared - L.waves) });
     const by = {}; for (const t in st.byType) { const v = st.byType[t] - ((snap.byType || {})[t] || 0); if (v > 0) by[t] = v; } albumToast(META.addAlbum(by));
@@ -406,10 +460,12 @@ const GAME = (() => {
     raf = requestAnimationFrame(loop); if (!running) return;
     const dt = Math.min(.05, (now - lastT) / 1000); lastT = now; time += dt;
     const blocked = paused || UI.busy();
+    if (blocked && now - lastDraw < 100){ return; } lastDraw = now;
     if (slow > 0) slow -= dt; const tscale = slow > 0 ? .25 : 1;
     if (S && mode === "sandbox"){ S.dew = 999999; S.tad = S.maxTad; }
     if (!blocked && S){ acc += dt * speed * tscale; let n = 0; while (acc >= 1 / 60 && n < 10){ ENG.step(S, 1 / 60); acc -= 1 / 60; n++; } if (n >= 10) acc = 0;
       for (const ev of S.ev) handle(ev); S.ev.length = 0; if (tutStep >= 0) tutTick();
+      if (S.state === "play" && S.wave > 0 && S.wave !== savedAt && !S.bugs.length && ENG.canLaunch(S)) saveResume();
       if (META.data().set.autoWave && tutStep < 0 && mode !== "sandbox" && S.wave > 0 && ENG.canLaunch(S) && !S.bugs.length){ autoT += dt * speed; if (autoT > 1.5){ autoT = 0; $("bLaunch").onclick(); } } else autoT = 0;
       META.data().stats.playTime += dt; }
     if (S) SND.setBoss(S.bugs.some(e => e.B.boss));
@@ -432,8 +488,10 @@ const GAME = (() => {
       if (drag.cell){ const F = FROGS[drag.t], r = F.range * (S.grid[drag.cell.y][drag.cell.x].bonus === "range" ? 1.2 : LV.dark); rangeCircle(px(drag.cell.x), py(drag.cell.y), r * cs, true);
         RND.frog(c, drag.t, px(drag.cell.x), py(drag.cell.y), cs * .9, { time, ...META.look(drag.t) }); } }
     if (S.warn && (S.warn.cells.length || (S.warn.fresh || []).length)){ const a = .45 + .35 * Math.sin(time * 6); c.strokeStyle = `rgba(255,70,90,${a})`; c.lineWidth = 3; c.setLineDash([6, 4]);
-      for (const [x, y] of S.warn.cells){ c.fillStyle = `rgba(255,60,80,${a * .35})`; c.beginPath(); c.arc(px(x), py(y), cs * .44, 0, 7); c.fill(); c.lineWidth = 4; c.stroke(); }
-      c.strokeStyle = `rgba(255,216,77,${a})`; for (const [x, y] of S.warn.fresh || []){ c.fillStyle = `rgba(255,216,77,${a * .3})`; c.beginPath(); c.arc(px(x), py(y), cs * .44, 0, 7); c.fill(); c.stroke(); } c.setLineDash([]);
+      for (const [x, y] of S.warn.cells){ c.fillStyle = `rgba(255,60,80,${a * .35})`; c.beginPath(); c.arc(px(x), py(y), cs * .44, 0, 7); c.fill(); c.lineWidth = 4; c.stroke();
+        c.save(); c.setLineDash([]); c.lineWidth = 3; c.beginPath(); c.moveTo(px(x) - cs * .16, py(y) - cs * .16); c.lineTo(px(x) + cs * .16, py(y) + cs * .16); c.moveTo(px(x) + cs * .16, py(y) - cs * .16); c.lineTo(px(x) - cs * .16, py(y) + cs * .16); c.stroke(); c.restore(); }
+      c.strokeStyle = `rgba(255,216,77,${a})`; for (const [x, y] of S.warn.fresh || []){ c.fillStyle = `rgba(255,216,77,${a * .3})`; c.beginPath(); c.arc(px(x), py(y), cs * .44, 0, 7); c.fill(); c.stroke();
+        c.save(); c.setLineDash([]); c.lineWidth = 3; c.beginPath(); c.moveTo(px(x) - cs * .18, py(y)); c.lineTo(px(x) + cs * .18, py(y)); c.moveTo(px(x), py(y) - cs * .18); c.lineTo(px(x), py(y) + cs * .18); c.stroke(); c.restore(); } c.setLineDash([]);
       c.fillStyle = "rgba(255,255,255,.95)"; c.font = `700 ${cs * .26}px Fredoka, sans-serif`; c.textAlign = "center"; const [wx, wy] = S.warn.cells[0] || S.warn.fresh[0]; c.strokeStyle = "rgba(43,33,64,.8)"; c.lineWidth = 3; const tx = `${S.warn.w - S.wave}`; c.strokeText("⏳" + tx, px(wx), py(wy) - cs * .5); c.fillText("⏳" + tx, px(wx), py(wy) - cs * .5); }
     if (heroPick){ for (let y = 0; y < 12; y++) for (let x = 0; x < 9; x++) if (ENG.canPlace(S, x, y)){ c.globalAlpha = .35 + .15 * Math.sin(time * 6); RND.circ(c, px(x), py(y), cs * .4, "#FFD84D"); c.globalAlpha = 1; } }
     if (tutCell && tutStep === 0){ c.strokeStyle = "#FFE14D"; c.lineWidth = 4; c.beginPath(); c.arc(px(tutCell.x), py(tutCell.y), cs * (.45 + .08 * Math.sin(time * 6)), 0, 7); c.stroke(); }
@@ -548,5 +606,5 @@ const GAME = (() => {
   addEventListener("resize", () => { if (S){ buildBar(); layout(); placeMenu(); placeUndo(); hudCache = {}; updateHud(true); } });
   document.addEventListener("visibilitychange", () => { if (document.hidden && S && S.state === "play" && !paused && !UI.busy()) pauseMenu(); });
 
-  return { start, quit, layout, cellPx: (x, y) => ({ x: px(x), y: py(y), cs: R.cs }), setSpeed: v => { speed = v; }, get S(){ return S; }, get running(){ return running; } };
+  return { start, quit, resume, pendingResume, clearResume, layout, cellPx: (x, y) => ({ x: px(x), y: py(y), cs: R.cs }), setSpeed: v => { speed = v; }, get S(){ return S; }, get running(){ return running; } };
 })();

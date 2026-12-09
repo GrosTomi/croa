@@ -1,7 +1,7 @@
 /* Croâ Défense : fonctionne sans connexion.
    Les fichiers du jeu sont gardés dans le téléphone ; à chaque ouverture avec du réseau, ils sont remis à jour en arrière-plan.
    Changer VERSION force le rechargement complet. */
-const VERSION = "croa-2026-12-09";
+const VERSION = "croa-2026-12-09b";
 const FILES = ["./", "index.html", "style.css", "manifest.webmanifest", "fonts/fredoka.woff2", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
   "js/data.js", "js/levels.js", "js/balance.js", "js/engine.js", "js/render.js", "js/evolve.js", "js/story.js", "js/audio.js", "js/meta.js", "js/lb.js", "js/ui.js", "js/game.js"];
 

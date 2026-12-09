@@ -393,7 +393,7 @@ const RND = (() => {
     if (e.hp < e.max || big){ const w = big ? Math.max(cs * .95, s * 1.05) : Math.max(cs * .6, s * .85), h = B.boss ? 8 : big ? 6 : 5, f = Math.max(0, e.hp / e.max);
       c.fillStyle = "rgba(255,255,255,.9)"; roundRect(c, x - w / 2 - 1.5, by - h - 1.5, w + 3, h + 3, 3); c.fill();
       c.fillStyle = "rgba(43,33,64,.55)"; roundRect(c, x - w / 2, by - h, w, h, 2); c.fill();
-      c.fillStyle = e.poison ? "#58D16A" : f > .5 ? "#6BE36B" : f > .25 ? "#FFC83D" : "#FF5C5C"; if (f > 0){ roundRect(c, x - w / 2, by - h, Math.max(2, w * f), h, 2); c.fill(); }
+      c.fillStyle = (typeof CB_MODE !== "undefined" && CB_MODE) ? (e.poison ? "#B07CFF" : f > .5 ? "#3D9BFF" : f > .25 ? "#FFB000" : "#FF6A00") : e.poison ? "#58D16A" : f > .5 ? "#6BE36B" : f > .25 ? "#FFC83D" : "#FF5C5C"; if (f > 0){ roundRect(c, x - w / 2, by - h, Math.max(2, w * f), h, 2); c.fill(); }
       if (e.poison){ c.fillStyle = "rgba(255,255,255,.35)"; for (let k = 0; k < 3; k++) c.fillRect(x - w / 2 + ((time * 20 + k * w / 3) % (w * f || 1)), by - h, 2, h); } }
     const icons = []; if (e.poison) icons.push(["#3FBF4F", "☠"]); if (e.slow > 0 || e.frz > 0) icons.push(["#3FA9D6", "❄"]); if (e.vuln) icons.push(["#E8A317", "⚡"]); if (e.armor > 0 && !e.under) icons.push(["#7A7F99", e.armor]);
     if (icons.length){ const r = Math.max(5, cs * .1), y0 = by - (e.hp < e.max || big ? (B.boss ? 8 : big ? 6 : 5) + 3 : 0) - r - 1, x0 = x - (icons.length - 1) * r * 1.1;

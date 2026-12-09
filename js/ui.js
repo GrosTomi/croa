@@ -89,7 +89,7 @@ const UI = (() => {
     const PADS_H = [[.2, .55], [.7, .52], [.46, .62], [.12, .66], [.86, .63], [.36, .5], [.62, .66]];
     const frogs = [{ t: "rainette", p: 0 }, { t: "dendrobate", p: 1 }, { t: "verre", p: 2 }, { t: "tresor", p: 3 }, { t: "volante", p: 4 }].map((f, i) => ({ ...f, ph: i * 1.7, hop: -1 - i * .7, from: f.p }));
     cancelAnimationFrame(homeRaf);
-    const loop = now => { if (!$("home").classList.contains("on")) return; homeRaf = requestAnimationFrame(loop);
+    let lastH = 0; const loop = now => { if (!$("home").classList.contains("on")) return; homeRaf = requestAnimationFrame(loop); if (now - lastH < 32 || busy() && now - lastH < 150) return; lastH = now;
       const W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr) || !homeBg){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); homeBg = homeBackground(W, H, dpr); }
       const t = now / 1000; c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(homeBg, 0, 0); c.setTransform(dpr, 0, 0, dpr, 0, 0);
       for (let i = 0; i < 7; i++){ const r = ((t * .3 + i / 7) % 1); c.globalAlpha = (1 - r) * .4; c.strokeStyle = "#fff"; c.lineWidth = 1.6; c.beginPath(); c.ellipse(W * RND.hash(i, 1), H * (.5 + RND.hash(i, 2) * .45), 8 + r * 46, (8 + r * 46) * .33, 0, 0, 7); c.stroke(); } c.globalAlpha = 1;
@@ -409,12 +409,16 @@ const UI = (() => {
       <label class="tg"><span>Musique</span><input type="checkbox" id="sMus" ${D.set.music ? "checked" : ""}><i></i></label>
       <label class="tg"><span>Vibrations</span><input type="checkbox" id="sVib" ${D.set.vib ? "checked" : ""}><i></i></label>
       <label class="tg"><span>Vague automatique (la suivante part toute seule)</span><input type="checkbox" id="sAuto" ${D.set.autoWave ? "checked" : ""}><i></i></label>
+      <label class="tg"><span>Texte agrandi</span><input type="checkbox" id="sText" ${D.set.text === "big" ? "checked" : ""}><i></i></label>
+      <label class="tg"><span>Mode daltonien (couleurs des barres de vie)</span><input type="checkbox" id="sCb" ${D.set.cb ? "checked" : ""}><i></i></label>
       <label class="tg"><span>Graphismes allégés (vieux téléphones)</span><input type="checkbox" id="sLite" ${D.set.lite ? "checked" : ""}><i></i></label>
       <label class="tg sel"><span>Langue</span><select id="sLang"><option value="fr">Français</option><option value="en" disabled>English (bientôt)</option><option value="es" disabled>Español (bientôt)</option></select></label></div>
       <h3>Revoir</h3><div class="col"><button id="sHelp">Comment jouer</button><button id="sIntro">Revoir le prologue</button><button id="sTut">Rejouer le tutoriel au niveau 1</button><button id="sStory">Revoir les dialogues de l'histoire</button></div>
       ${DEV_TOOLS ? `<h3>Outils de test</h3><div class="col"><button id="dvSand">🧪 Bac à sable (rosée illimitée)</button><button id="dvLevels">Débloquer tous les niveaux et mondes</button><button id="dvFrogs">Débloquer toutes les grenouilles et améliorations</button><button id="dvGal">+1 000 galets</button><button id="dvStars">3 étoiles partout (points de talent)</button><button id="dvEvent">${D.devEvent ? "✓ " : ""}Nuit des lucioles disponible même en semaine</button></div>` : ""}
       <h3>Partie</h3><div class="col"><button id="sCode">📋 Code de sauvegarde (changer de téléphone)</button><button class="danger" id="sReset">Recommencer la partie à zéro</button></div><p class="note">Croâ Défense · version web de test</p>`;
     $("sAuto").onchange = e => { D.set.autoWave = e.target.checked; META.save(); };
+    $("sText").onchange = e => { D.set.text = e.target.checked ? "big" : "normal"; META.save(); applyAccess(); };
+    $("sCb").onchange = e => { D.set.cb = e.target.checked; META.save(); applyAccess(); };
     $("sSnd").onchange = e => { D.set.sound = e.target.checked; SND.set("sound", D.set.sound); META.save(); };
     $("sMus").onchange = e => { D.set.music = e.target.checked; SND.set("music", D.set.music); META.save(); };
     $("sVib").onchange = e => { D.set.vib = e.target.checked; META.save(); };
@@ -436,11 +440,20 @@ const UI = (() => {
   }
 
   /* ---------- démarrage ---------- */
+  // taille de l'interface : plus grande sur tablette, et au choix « texte agrandi » ; mode daltonien
+  function applyAccess(){ const tab = Math.min(innerWidth, innerHeight) >= 600, gz = tab ? 1.35 : 1, uz = gz * (D.set.text === "big" ? 1.18 : 1);
+    document.documentElement.style.setProperty("--gz", gz); document.documentElement.style.setProperty("--uz", uz); window.CB_MODE = !!D.set.cb; document.body.classList.toggle("cb", !!D.set.cb); }
+  addEventListener("resize", () => { if (D) applyAccess(); });
   function init(){
     document.querySelectorAll(".pill").forEach(p => p.innerHTML = `<span class="galN">0</span>${ICON.pebble}`);
-    D = META.load(); SND.set("sound", D.set.sound); SND.set("music", D.set.music); mapWorld = null;
+    D = META.load(); applyAccess(); SND.set("sound", D.set.sound); SND.set("music", D.set.music); mapWorld = null;
     document.addEventListener("pointerdown", () => SND.ctx(), { once: true });
     show("home");
+    const rp = GAME.pendingResume();
+    if (rp) setTimeout(() => { if (busy()) return; modal(`<h2>Reprendre la partie ?</h2><p class="sub">Tu jouais <b>${rp.name}</b>${rp.mode === "hard" ? " (difficile)" : ""} : tu reprends au début de la vague ${rp.S.wave + 1}, avec tes grenouilles.</p>
+      <div class="col"><button class="big" id="rpGo">Reprendre</button><button id="rpNo">Abandonner cette partie</button></div>`);
+      $("rpGo").onclick = () => { closeModal(); cancelAnimationFrame(homeRaf); GAME.resume(); };
+      $("rpNo").onclick = () => { closeModal(); GAME.clearResume(); }; }, 500);
     setTimeout(() => META.checkSeason().then(won => { if (won){ toast("🏆 Top 10 de la saison ! Lauriers de saison débloqués pour Léo (Profil)"); } }).catch(() => {}), 1500);
   }
   return { init, show, toast, modal, closeModal, busy, say, fakeAd, refreshTop, confirmBox, lbModal, dailyCard, ghostModal, help };

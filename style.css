@@ -347,3 +347,21 @@ header.top { position: relative; background: linear-gradient(#6CC4B0, var(--pond
 #hDew.bump { animation: dewbump .25s ease-out; }
 @keyframes dewbump { 40% { transform: scale(1.12); } }
 .savecode { width: 100%; min-height: 84px; border-radius: 14px; border: 2px solid #D6D0E6; padding: 10px; font: 12px/1.35 ui-monospace, monospace; color: var(--ink); background: #FBFAFF; word-break: break-all; resize: none; margin: 6px 0 8px; box-sizing: border-box; }
+
+/* ===== petits téléphones : bas d'écran compact ===== */
+#game.compact #bottom { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "pv pv" "ln pw" "bar bar"; gap: 5px; padding-top: 4px; padding-bottom: calc(var(--sa-b) + 5px); }
+#game.compact .brow { display: contents; }
+#game.compact #preview { grid-area: pv; min-height: 24px; }
+#game.compact #preview .pv img { width: 20px; height: 20px; }
+#game.compact #powers { grid-area: pw; gap: 5px; }
+#game.compact .pw { width: 42px; height: 42px; font-size: 20px; }
+#game.compact #bLaunch { grid-area: ln; height: 42px; font-size: 16px; border-radius: 15px; }
+#game.compact #bar { grid-area: bar; gap: 5px; }
+#game.compact #bar .fcard { height: 50px; border-radius: 13px; }
+#game.compact #bar .fcard img { width: 32px; height: 32px; }
+#game.compact #bar .fcard .pr { font-size: 11px; margin-top: -4px; }
+#game.compact #hud { padding-bottom: 4px; } #game.compact .hp { height: 34px; font-size: 14px; } #game.compact .hb { height: 36px; min-width: 36px; }
+
+/* ===== taille de l'interface : tablettes (--gz) et texte agrandi (--uz) ===== */
+#hud, #bottom { zoom: var(--gz, 1); }
+#modalBox, #talk, #toast, .homebtns, .hometop, #map > header, #map .mapnav, .screen:not(#home):not(#map) > * { zoom: var(--uz, 1); }

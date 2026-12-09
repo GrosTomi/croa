@@ -103,7 +103,7 @@ const META = (() => {
   function eventInfo(d = new Date()){ const wd = d.getDay(), active = wd === 5 || wd === 6 || wd === 0 || (DEV_TOOLS && !!D.devEvent), key = weekKey(d); let s = 0; for (const ch of "luciole" + key) s = (s * 31 + ch.charCodeAt(0)) % 2147483647; const rnd = ENG.seeded(s || 17);
     const days = (5 - wd + 7) % 7; return { key, board: "E" + key, kind: "event", active, inDays: days, base: 2 + Math.floor(rnd() * 25), rule: EVENT_RULE, best: D.eventBest[key] || 0, played: D.eventBest[key] != null }; }
   function dailyLevel(info){
-    const B = LEVELS[info.base], L = { ...B, n: info.kind === "season" ? "Saison" : info.kind === "event" ? "Nuit des lucioles" : "Niveau du jour", waves: 9999, seed: B.seed + 7777, ch: null, boss: null, events: true, daily: 1 };
+    const B = LEVELS[info.base], L = { ...B, n: info.kind === "season" ? "Saison" : info.kind === "event" ? "Nuit des lucioles" : "Niveau du jour", waves: 9999, scale: 1, changes: B.changes0 || B.changes, seed: B.seed + 7777, ch: null, boss: null, events: true, daily: 1 };
     const flyers = ["mouche", "moustique", "papillon", "soldat"], armored = ["scarabee", "porteuse", "coccinelle"];
     if (info.rule.k === "flyers") L.pool = flyers.map((t, i) => ({ t, from: i * 3 + 1, w: 4 - i }));
     if (info.rule.k === "armored") L.pool = [{ t: "scarabee", from: 1, w: 6 }, { t: "fourmi", from: 1, w: 3 }, { t: "coccinelle", from: 4, w: 2 }, { t: "porteuse", from: 6, w: 2 }];

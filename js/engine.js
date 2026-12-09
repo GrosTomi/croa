@@ -20,12 +20,15 @@ const ENG = (() => {
       for (let k = 0; k <= n; k++){ const x = x0 + Math.sign(x1 - x0) * k, y = y0 + Math.sign(y1 - y0) * k; if (y >= 0 && y < ROWS && x >= 0 && x < COLS) out.push([x, y]); } } return out; }
 
   /* ---- vagues ---- */
-  function waveHp(L, n){ const m = n - 1; return L.hp * (1 + .085 * m + .0028 * m * m) * (n > L.waves ? 1 + .02 * (n - L.waves) : 1); }
+  // vague « virtuelle » : sur un niveau court, la vague n correspond à la vague n × scale de la version longue
+  const vwave = (L, n) => { const sc = L.scale || 1; if (n <= 0) return 0; return n <= L.waves ? Math.max(1, Math.round(n * sc)) : Math.round(L.waves * sc) + (n - L.waves); };
+  function waveHp(L, n){ const m = vwave(L, n) - 1; return L.hp * (1 + .085 * m + .0028 * m * m) * (n > L.waves ? 1 + .02 * (n - L.waves) : 1); }
   function buildWave(L, n){
+    const real = n; n = vwave(L, real); const prevV = vwave(L, real - 1);
     const rnd = seeded(L.seed * 131 + n * 7919), out = [], np = L.paths.length;
     const pool = L.pool.filter(p => p.from <= n); const tw = pool.reduce((a, p) => a + p.w, 0);
     const pick = () => { let r = rnd() * tw; for (const p of pool){ if ((r -= p.w) <= 0) return p.t; } return pool[0].t; };
-    const final = n === L.waves, every = L.miniEvery || 10;
+    const final = real === L.waves, every = L.miniEvery || 10;
     let count = Math.round((6 + n * .85) * L.dens * (final && !L.boss ? 1.8 : 1));
     const groups = n < 3 ? 1 : n < 10 ? 2 : 3; let t = 0;
     for (let g = 0; g < groups; g++){
@@ -35,11 +38,11 @@ const ENG = (() => {
       t += 1.6;
     }
     const mid = t * .55;
-    if (n % every === 0 && !final){ const mi = L.minis[(Math.floor(n / every) - 1) % L.minis.length]; out.push({ at: mid, t: mi, p: n % np });
-      if (n > L.waves && n % 25 === 0 && L.boss) out.push({ at: mid + 3, t: L.boss, p: 0 }); }
+    if (Math.floor(n / every) > Math.floor(prevV / every) && !final){ const mi = L.minis[(Math.floor(n / every) - 1) % L.minis.length]; out.push({ at: mid, t: mi, p: n % np });
+      if (real > L.waves && (real - L.waves) % 15 === 0 && L.boss) out.push({ at: mid + 3, t: L.boss, p: 0 }); }
     if (final){ if (L.boss) out.push({ at: mid, t: L.boss, p: 0 }); else if (L.finalMinis) L.finalMinis.forEach((t, k) => out.push({ at: mid + k * 4, t, p: k % np })); else out.push({ at: mid, t: L.minis[L.minis.length - 1], p: 0 }, { at: mid + 4, t: L.minis[0], p: np - 1 }); }
     out.sort((a, b) => a.at - b.at);
-    return { list: out, hp: waveHp(L, n), sp: 1 + Math.min(.25, n * .004) };
+    return { list: out, hp: waveHp(L, real), sp: 1 + Math.min(.25, n * .004) };
   }
 
   /* ---- état d'un niveau ---- */

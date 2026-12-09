@@ -60,7 +60,22 @@ const UI = (() => {
     for (let i = 0; i < 6; i++) RND.lotusPad(c, RND.hash(i, 11) * W, hz + 20 + RND.hash(i, 12) * (H - hz) * .25, W * (.04 + RND.hash(i, 13) * .04), RND.hash(i, 14) * 6, "#4FA85A", i % 3 === 0);
     return cv;
   }
+  // boutons de l'accueil : ils apparaissent au fil de la progression (nombre de niveaux gagnés)
+  const HOME_UNL = { shop: 1, chest: 2, quests: 3, album: 4, profile: 5, daily: 6, season: 10, event: 10 };
+  function homeButtons(){
+    const n = Object.keys(D.done).length; D.homeSeen = D.homeSeen || {};
+    const first = !D.homeInit; D.homeInit = 1;   // première fois : sur une ancienne partie, pas de « Nouveau » partout
+    const btns = [...document.querySelectorAll(".hgrid [data-unl]")];
+    btns.forEach(b => { const k = b.dataset.unl, ok = n >= HOME_UNL[k]; b.classList.toggle("locked", !ok);
+      if (ok && first) D.homeSeen[k] = 1;
+      let nw = b.querySelector(".nw"); if (ok && !D.homeSeen[k]){ if (!nw){ nw = document.createElement("span"); nw.className = "nw"; nw.textContent = "Nouveau !"; b.appendChild(nw); } } else if (nw) nw.remove();
+      if (!b.dataset.seenHook){ b.dataset.seenHook = 1; b.addEventListener("click", () => { D.homeSeen[k] = 1; META.save(); const x = b.querySelector(".nw"); if (x) x.remove(); }, true); } });
+    const vis = btns.filter(b => !b.classList.contains("locked")); btns.forEach(b => b.classList.remove("solo"));
+    if (vis.length % 2) vis[vis.length - 1].classList.add("solo");
+    if (first) META.save();
+  }
   function renderHome(){
+    homeButtons();
     const cv = $("homeCv"), c = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
     const PADS_H = [[.2, .55], [.7, .52], [.46, .62], [.12, .66], [.86, .63], [.36, .5], [.62, .66]];
     const frogs = [{ t: "rainette", p: 0 }, { t: "dendrobate", p: 1 }, { t: "verre", p: 2 }, { t: "tresor", p: 3 }, { t: "volante", p: 4 }].map((f, i) => ({ ...f, ph: i * 1.7, hop: -1 - i * .7, from: f.p }));
@@ -273,7 +288,7 @@ const UI = (() => {
     $("hlBack").onclick = back;
   }
   // premier « Jouer » : la cinématique d'introduction, puis la carte des mondes
-  $("hPlay").onclick = () => { SND.play("click"); if (!D.introSeen && typeof INTRO !== "undefined"){ cancelAnimationFrame(homeRaf); INTRO.play(() => { D.introSeen = 1; META.save(); show("map"); }); } else show("map"); };
+  $("hPlay").onclick = () => { SND.play("click"); if (!D.story.prologue && !D.introSeen){ D.story.prologue = 1; META.save(); say(STORY.prologue, () => show("map")); } else show("map"); };
   $("hChest").onclick = () => { SND.play("click"); chestModal(); };
   /* ---------- album ---------- */
   const ALBUM_ORDER = ["fourmi", "mouche", "scarabee", "moustique", "chenille", "papillon", "porteuse", "phasme", "araignee", "coccinelle", "courtiliere", "soldat", "grosScarabee", "guepe", "mante", "bousier", "frelon", "reine"];
@@ -372,14 +387,14 @@ const UI = (() => {
       <label class="tg"><span>Vibrations</span><input type="checkbox" id="sVib" ${D.set.vib ? "checked" : ""}><i></i></label>
       <label class="tg"><span>Graphismes allégés (vieux téléphones)</span><input type="checkbox" id="sLite" ${D.set.lite ? "checked" : ""}><i></i></label>
       <label class="tg sel"><span>Langue</span><select id="sLang"><option value="fr">Français</option><option value="en" disabled>English (bientôt)</option><option value="es" disabled>Español (bientôt)</option></select></label></div>
-      <h3>Revoir</h3><div class="col"><button id="sHelp">Comment jouer</button><button id="sIntro">Revoir la cinématique d'introduction</button><button id="sTut">Rejouer le tutoriel au niveau 1</button><button id="sStory">Revoir les dialogues de l'histoire</button></div>
+      <h3>Revoir</h3><div class="col"><button id="sHelp">Comment jouer</button><button id="sIntro">Revoir le prologue</button><button id="sTut">Rejouer le tutoriel au niveau 1</button><button id="sStory">Revoir les dialogues de l'histoire</button></div>
       ${DEV_TOOLS ? `<h3>Outils de test</h3><div class="col"><button id="dvSand">🧪 Bac à sable (rosée illimitée)</button><button id="dvLevels">Débloquer tous les niveaux et mondes</button><button id="dvFrogs">Débloquer toutes les grenouilles et améliorations</button><button id="dvGal">+1 000 galets</button><button id="dvStars">3 étoiles partout (points de talent)</button><button id="dvEvent">${D.devEvent ? "✓ " : ""}Nuit des lucioles disponible même en semaine</button></div>` : ""}
       <h3>Partie</h3><div class="col"><button class="danger" id="sReset">Recommencer la partie à zéro</button></div><p class="note">Croâ Défense · version web de test</p>`;
     $("sSnd").onchange = e => { D.set.sound = e.target.checked; SND.set("sound", D.set.sound); META.save(); };
     $("sMus").onchange = e => { D.set.music = e.target.checked; SND.set("music", D.set.music); META.save(); };
     $("sVib").onchange = e => { D.set.vib = e.target.checked; META.save(); };
     $("sLite").onchange = e => { D.set.lite = e.target.checked; META.save(); toast(D.set.lite ? "Graphismes allégés : moins d'effets, image un peu moins fine" : "Graphismes complets"); };
-    $("sIntro").onclick = () => INTRO.play(() => show("settings"));
+    $("sIntro").onclick = () => say(STORY.prologue);
     $("sHelp").onclick = () => help(closeModal);
     $("sTut").onclick = () => { D.tut = 0; delete D.story.w0_intro; META.save(); toast("Le tutoriel reviendra au niveau 1"); };
     $("sStory").onclick = () => { D.story = {}; META.save(); toast("Les dialogues réapparaîtront"); };

@@ -3,12 +3,21 @@
 // Chaque dialogue : liste de [personnage, texte]. {nom} = nom du héros.
 const STORY = {
   /* ---- Monde 1 : le Marais ---- */
+  prologue: [
+    ["bulle", "{nom} ! {nom} ! Réveille-toi ! Regarde en bas !"],
+    ["leo", "Euh… Bulle ? Pourquoi je vois mes pieds ?"],
+    ["bulle", "Parce que tu en as ! Deux ! Non, quatre ! Tu as perdu ta queue de têtard : tu es une vraie grenouille !"],
+    ["leo", "Une vraie grenouille… Je vais pouvoir sauter ! Attraper des mouches !"],
+    ["bulle", "Euh… les mouches, elles arrivent un peu toutes seules, là."],
+    ["bousier", "En avant, marche ! Ce marais est à nous !"],
+    ["crapo", "Ils marchent droit sur le nid des têtards. Autrefois, je les aurais arrêtés… mais mes vieilles pattes sont fatiguées."],
+    ["leo", "Alors je le ferai, Papi."],
+    ["crapo", "Tu as des pattes depuis cinq minutes, petit."],
+    ["leo", "Ça me laisse toute la journée pour apprendre."]
+  ],
   w0_intro: [
-    ["bulle", "{nom} ! {nom} ! Réveille-toi ! Tu as enfin perdu ta queue de têtard, tu es une vraie grenouille !"],
-    ["leo", "Hein ? Oh… Mes pattes ! J'ai des pattes, Bulle !"],
-    ["crapo", "Félicitations, petit. Mais ce n'est pas le moment de faire la fête. Écoute…"],
-    ["bulle", "Ça grouille là-bas ! Des fourmis, des mouches… elles viennent vers le nid des têtards !"],
-    ["crapo", "Je suis trop vieux pour me battre seul. {nom}, c'est à toi de protéger le village. Je vais t'apprendre."]
+    ["crapo", "Bon. Première leçon : on ne protège pas un marais tout seul."],
+    ["crapo", "Les grenouilles du village vont t'aider. Place-les le long du ruisseau, elles mangeront les insectes au passage."]
   ],
   hero_intro: [["crapo", "{nom}, tu ne vas pas rester sur la berge ! Pose-toi toi-même sur un nénuphar : tu ne coûtes rien, et plus tu manges d'insectes, plus tu deviens fort."],
     ["bulle", "Et quand ton coin devient trop calme, touche-toi puis « Sauter » pour bondir sur un autre nénuphar !"]],

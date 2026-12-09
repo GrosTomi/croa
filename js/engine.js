@@ -260,7 +260,7 @@ const ENG = (() => {
     const g = Math.round(e.B.dew * (1 + .06 * (b.loot || 0)) * (1 + luck) * (S.opt.lootMul || 1)); S.dew += g; S.stats.dewGot += g; S.stats.byType[e.t] = (S.stats.byType[e.t] || 0) + 1;
     if (e.B.split){ const wi = S.waveInfo[e.w], hp = BUGS.fourmi.hp * (1 + ((wi ? wi.hp : 1) - 1) * .6); for (let i = 0; i < e.B.split; i++) spawn(S, "fourmi", 0, e.w, Math.max(0, e.d - i * .25), hp, e.path); }
     S.stats.kills++; if (e.fly) S.stats.fly++; if (e.B.armor) S.stats.armor++; if (e.B.boss || e.B.mini) S.stats.boss++;
-    S.ev.push({ k: "kill", x: e.x, y: e.y, t: e.t, g, boss: !!e.B.boss });
+    S.ev.push({ k: "kill", x: e.x, y: e.y, t: e.t, g, boss: !!e.B.boss, mini: !!e.B.mini, by: by || null });
     if (e.poison && e.poison.spread){ const near = S.bugs.filter(o => !o.dead && o !== e && Math.hypot(o.x - e.x, o.y - e.y) < 1.4).sort((a, c) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(c.x - e.x, c.y - e.y)).slice(0, e.poison.spread);
       near.forEach(o => { o.poison = { dps: e.poison.dps * .85, t: 4, spread: e.poison.spread, f: e.poison.f }; S.ev.push({ k: "spread", x: e.x, y: e.y, x2: o.x, y2: o.y }); }); }
   }

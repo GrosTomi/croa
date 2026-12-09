@@ -394,11 +394,13 @@ const UI = (() => {
       <label class="tg"><span>Sons</span><input type="checkbox" id="sSnd" ${D.set.sound ? "checked" : ""}><i></i></label>
       <label class="tg"><span>Musique</span><input type="checkbox" id="sMus" ${D.set.music ? "checked" : ""}><i></i></label>
       <label class="tg"><span>Vibrations</span><input type="checkbox" id="sVib" ${D.set.vib ? "checked" : ""}><i></i></label>
+      <label class="tg"><span>Vague automatique (la suivante part toute seule)</span><input type="checkbox" id="sAuto" ${D.set.autoWave ? "checked" : ""}><i></i></label>
       <label class="tg"><span>Graphismes allégés (vieux téléphones)</span><input type="checkbox" id="sLite" ${D.set.lite ? "checked" : ""}><i></i></label>
       <label class="tg sel"><span>Langue</span><select id="sLang"><option value="fr">Français</option><option value="en" disabled>English (bientôt)</option><option value="es" disabled>Español (bientôt)</option></select></label></div>
       <h3>Revoir</h3><div class="col"><button id="sHelp">Comment jouer</button><button id="sIntro">Revoir le prologue</button><button id="sTut">Rejouer le tutoriel au niveau 1</button><button id="sStory">Revoir les dialogues de l'histoire</button></div>
       ${DEV_TOOLS ? `<h3>Outils de test</h3><div class="col"><button id="dvSand">🧪 Bac à sable (rosée illimitée)</button><button id="dvLevels">Débloquer tous les niveaux et mondes</button><button id="dvFrogs">Débloquer toutes les grenouilles et améliorations</button><button id="dvGal">+1 000 galets</button><button id="dvStars">3 étoiles partout (points de talent)</button><button id="dvEvent">${D.devEvent ? "✓ " : ""}Nuit des lucioles disponible même en semaine</button></div>` : ""}
       <h3>Partie</h3><div class="col"><button class="danger" id="sReset">Recommencer la partie à zéro</button></div><p class="note">Croâ Défense · version web de test</p>`;
+    $("sAuto").onchange = e => { D.set.autoWave = e.target.checked; META.save(); };
     $("sSnd").onchange = e => { D.set.sound = e.target.checked; SND.set("sound", D.set.sound); META.save(); };
     $("sMus").onchange = e => { D.set.music = e.target.checked; SND.set("music", D.set.music); META.save(); };
     $("sVib").onchange = e => { D.set.vib = e.target.checked; META.save(); };

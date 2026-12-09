@@ -4,7 +4,7 @@ const GAME = (() => {
   const $ = id => document.getElementById(id);
   const cv = $("cv"), c = cv.getContext("2d");
   let S = null, LV = null, idx = 0, R = null, bgc = null, running = false, paused = false, speed = 1, raf = 0, lastT = 0, acc = 0;
-  let sel = null, leapPick = false, drag = null, fx = [], shake = 0, nestFlash = 0, time = 0, endlessSnap = null, adDew = false, tutStep = -1, tutCell = null, hudCache = {};
+  let leakBy = {}, plan = [], lastBuild = null, autoT = 0, sel = null, leapPick = false, drag = null, fx = [], shake = 0, nestFlash = 0, time = 0, endlessSnap = null, adDew = false, tutStep = -1, tutCell = null, hudCache = {};
   let mode = "normal", startOpts = {}, daily = null, slow = 0, flash = 0, pvWave = -1, chal = null;
   let powPick = false, heroPick = false, undoF = null, undoT = 0, handMode = null, handT0 = 0;
   const MODES = { first: "Premier", last: "Dernier", strong: "Plus fort", near: "Plus proche", air: "Volants d'abord" };
@@ -41,7 +41,7 @@ const GAME = (() => {
     else if (mode === "sandbox"){ LV = { ...LEVELS[i], waves: 9999, ch: null }; S = ENG.create(LV, { ...META.engineOpts(i), hero: true, powers: true, unlocked: () => true, tad: 99 }); S.dew = 999999; }
     else { LV = LEVELS[i]; S = ENG.create(LV, { ...META.engineOpts(i), ...(chal ? META.chalOpts(chal) : {}), hard: mode === "hard", ...(mode === "relaxed" ? { hpMul: .8, relaxed: true } : {}) }); }
     powPick = heroPick = false; hideUndo(); setHand(null);
-    if (adDew) S.dew += 100; tutStep = -1; tutCell = null; slow = 0; flash = 0; pvWave = -1;
+    if (adDew) S.dew += 100; leakBy = {}; autoT = 0; plan = (opts.plan || []).map(p => ({ ...p })); tutStep = -1; tutCell = null; slow = 0; flash = 0; pvWave = -1;
     const Dset = META.data().set; sel = null; leapPick = false; drag = null; fx = []; paused = false; speed = Math.min(Dset.speed || 1, META.data().speed3 ? 3 : 2); endlessSnap = null; hudCache = {};
     document.body.classList.add("ingame"); $("game").classList.add("on");
     buildBar(); layout(); closeMenu(); updateHud(true);
@@ -52,7 +52,8 @@ const GAME = (() => {
       if (S.powOn && !D.story.pow_intro){ D.story.pow_intro = 1; META.save(); UI.say(STORY.pow_intro, () => { if (!handMode) setHand("powers"); }); return; } };
     const afterStory = () => { if ((mode === "normal" || mode === "relaxed") && i === 0 && !D.tut) tutorial(0);
       if (mode === "hard") banner("Mode difficile : insectes +60 % de vie", "boss"); if (daily) banner(daily.kind ? daily.rule.n : `Niveau du jour · ${daily.rule.n}`, ""); if (mode === "relaxed") banner("Mode détendu : insectes −20 % de vie, 2 étoiles au plus", "");
-      if (chal) banner(`Défi du marais · ${META.heatOf(chal)} 🔥`, "boss"); if (mode === "sandbox"){ banner("Bac à sable : rosée illimitée, tout est débloqué", ""); return; } intros(); };
+      if (chal) banner(`Défi du marais · ${META.heatOf(chal)} 🔥`, "boss"); if (plan.length) banner("Touche une grenouille transparente pour la reposer", "");
+      if (mode === "sandbox"){ banner("Bac à sable : rosée illimitée, tout est débloqué", ""); return; } intros(); };
     if (mode !== "sandbox" && st && st.before && !D.story[st.before]){ D.story[st.before] = 1; META.save(); UI.say(STORY[st.before], afterStory); } else afterStory();
   }
   function quit(){ running = false; cancelAnimationFrame(raf); document.body.classList.remove("ingame"); $("game").classList.remove("on"); closeMenu(); hideUndo(); setHand(null); powPick = heroPick = false; tutStep = -1;
@@ -115,7 +116,13 @@ const GAME = (() => {
       if (Math.hypot(lx - sel.x, ly - sel.y) <= st.leap){ sel.leap = [lx, ly]; UI.toast("Zone de saut choisie"); } else UI.toast("Trop loin pour sauter");
       leapPick = false; openMenu(sel); return; }
     const f = S.frogs.find(o => o.x === cl.x && o.y === cl.y);
-    if (f){ openMenu(f); SND.play("click"); } else closeMenu();
+    if (f){ openMenu(f); SND.play("click"); return; }
+    const g = plan.find(p => p.x === cl.x && p.y === cl.y);
+    if (g && ENG.canPlace(S, g.x, g.y)){ const cost = ENG.costOf(S, g.t);
+      if (S.dew < cost){ UI.toast(`Pas assez de rosée : il en faut ${cost}`); SND.play("click"); closeMenu(); return; }
+      const nf = ENG.place(S, g.t, g.x, g.y); if (nf){ plan.splice(plan.indexOf(g), 1); if (g.spot) nf.spot = g.spot; if (g.mode) nf.mode = g.mode; SND.play("place"); vib(15); nf.born = time;
+        if (g.lvl > 0 || g.path) UI.toast(`Elle avait ${g.lvl + g.tier} amélioration${g.lvl + g.tier > 1 ? "s" : ""} : touche-la pour l'améliorer`); return; } }
+    closeMenu();
   });
 
   /* ---------- menu d'une grenouille ---------- */
@@ -205,7 +212,8 @@ const GAME = (() => {
     if (!S) return; paused = true; const D = META.data();
     UI.modal(`<h2>Pause</h2><p class="sub">${LV.n}${S.endless ? " · mode sans fin" : ""}</p>
       <div class="col"><button class="big" id="pResume">Reprendre</button><button id="pRestart">Recommencer</button><button id="pHelp">Comment jouer</button>${mode === "sandbox" ? `<button id="pClear">Vider le terrain (rendre toutes les grenouilles)</button><button id="pKill">Supprimer les insectes</button>` : ""}<button id="pQuit">${mode === "sandbox" ? "Quitter le bac à sable" : daily ? "Terminer et enregistrer mon score" : S.endless ? "Terminer le mode sans fin" : "Quitter le niveau"}</button></div>
-      <div class="toggles"><label><input type="checkbox" id="pSnd" ${D.set.sound ? "checked" : ""}> Sons</label><label><input type="checkbox" id="pMus" ${D.set.music ? "checked" : ""}> Musique</label></div>`);
+      <div class="toggles"><label><input type="checkbox" id="pSnd" ${D.set.sound ? "checked" : ""}> Sons</label><label><input type="checkbox" id="pMus" ${D.set.music ? "checked" : ""}> Musique</label><label><input type="checkbox" id="pAuto" ${D.set.autoWave ? "checked" : ""}> Vague auto</label></div>`);
+    $("pAuto").onchange = e => { D.set.autoWave = e.target.checked; META.save(); };
     $("pResume").onclick = () => { UI.closeModal(); paused = false; };
     $("pRestart").onclick = () => { UI.closeModal(); start(idx, startOpts); };
     $("pHelp").onclick = () => UI.help(() => pauseMenu());
@@ -253,25 +261,50 @@ const GAME = (() => {
     const show = () => endScreen(true, r);
     if (st && st.after && !D.story[st.after]){ D.story[st.after] = 1; META.save(); UI.say(STORY[st.after], show); } else show();
   }
+  // conseil de Papi Crapo après une défaite : d'après les insectes qui sont passés
+  function advice(){
+    const own = t => S.frogs.some(f => f.t === t), has = t => META.owned(t), top = Object.entries(leakBy).sort((a, b) => b[1] - a[1])[0], B = top ? BUGS[top[0]] : null, out = [];
+    if (B){ const n = B.n;
+      if (B.boss) out.push(`${n} est passé. Les chefs ont énormément de vie : l'Ouaouaron les avale par gros morceaux${S.powOn ? ", et garde ma Langue pour la fin" : ""}.`);
+      else if (B.fly) out.push(own("volante") ? `Les insectes volants (comme la ${n.toLowerCase()}) passent encore. Ajoute une 2ᵉ Grenouille volante ou améliore-la.` : has("volante") ? `Les insectes volants (comme la ${n.toLowerCase()}) sont passés. La Grenouille volante est faite pour eux !` : `Les insectes volants (comme la ${n.toLowerCase()}) sont passés. Débloque la Grenouille volante dans la Boutique : elle est faite pour eux.`);
+      else if (B.camo) out.push(`Les ${n.toLowerCase()}s camouflés sont invisibles pour tes grenouilles. Une Rainette en voie « Yeux rouges » les repère pour tout le monde.`);
+      else if (B.dig) out.push(has("pelobate") ? `Les ${n.toLowerCase()}s creusent sous terre : seul le Pélobate les attrape là-dessous.` : `Les ${n.toLowerCase()}s creusent sous terre. Il te faudra le Pélobate, à débloquer dans la Boutique.`);
+      else if (B.armor) out.push(`Les insectes blindés (comme le ${n.toLowerCase()}) encaissent les petits coups de langue. Le poison du Dendrobate traverse les blindages, et l'Ouaouaron les avale d'un coup.`);
+      else if (B.heal) out.push(`Les ${n.toLowerCase()}s soignent leurs voisins. Règle une grenouille sur « plus fort » pour les manger en premier.`);
+      else if (B.sp >= 1.3) out.push(`Les ${n.toLowerCase()}s sont rapides. La bave de la Grenouille de verre les ralentit, place-la au début du chemin.`);
+      else out.push(`Les ${n.toLowerCase()}s sont passés en nombre. Place tes grenouilles là où le chemin tourne : elles mangent plus longtemps.`); }
+    if (S.dew >= 120) out.push(`Il te restait ${fmt(S.dew)} rosée à la fin : dépense-la, chaque goutte compte !`);
+    else if (!S.stats.upgrades && S.frogs.length) out.push("Pense à améliorer tes grenouilles : touche-en une pendant la partie.");
+    else if (S.powOn && !S.stats.powers) out.push("Tu n'as pas utilisé tes pouvoirs ! Ils se rechargent tout seuls, profites-en.");
+    return out.slice(0, 2);
+  }
   function endScreen(won, r){
     paused = true; const stars = r.stars;
+    if (!won) lastBuild = S.frogs.filter(f => !f.hero).map(f => ({ t: f.t, x: f.x, y: f.y, lvl: f.lvl, path: f.path, tier: f.tier, spot: f.spot, mode: f.mode }));
+    const nextOk = won && !chal && !daily && (mode === "normal" || mode === "relaxed" || mode === "hard") && idx + 1 < LEVELS.length && META.levelOpen(idx + 1);
+    const adv = won ? [] : advice();
     const lines = r.lines.map(([t, g]) => `<div class="gl"><span>${t}</span><b>+${g} ${ICON.pebble}</b></div>`).join("") || `<div class="gl"><span>Aucun galet cette fois</span></div>`;
     UI.modal(`<h2>${won ? (mode === "relaxed" ? "Victoire en mode détendu !" : chal ? `Défi réussi ! ${r.heat} 🔥` : mode === "hard" ? "Victoire en difficile ! 👑" : "Victoire !") : "Le nid est envahi…"}</h2>
       ${won ? `<div class="stars">${[1, 2, 3].map(k => `<span class="st${k <= stars ? " on" : ""}" style="animation-delay:${k * .35}s">★</span>`).join("")}</div><p class="sub">${S.tad} têtard${S.tad > 1 ? "s" : ""} sur ${S.maxTad} sauvés</p>`
         : `<p class="sub">Tu as tenu ${S.cleared} vague${S.cleared > 1 ? "s" : ""} sur ${S.waves}.</p>`}
+      ${adv.length ? `<div class="advice"><img src="${crapoImg()}" alt=""><div><b>Papi Crapo</b>${adv.map(a => `<p>${a}</p>`).join("")}</div></div>` : ""}
       ${recap()}
       <div class="gains">${lines}<div class="gl tot"><span>Total</span><b>+${r.gal} ${ICON.pebble}</b></div></div>
       ${r.gal ? `<button class="ad" id="eAd">▶ Regarder une pub (test) : galets ×2</button>` : ""}
-      <div class="col">${won && !chal ? `<button class="big" id="eEndless">Continuer en mode sans fin</button>` : !won ? `<button class="big" id="eRetry">Réessayer</button>` : ""}
+      <div class="col">${nextOk ? `<button class="big" id="eNext">Niveau suivant ›</button>` : ""}${won && !chal ? `<button${nextOk ? "" : ` class="big"`} id="eEndless">Continuer en mode sans fin</button>` : ""}
+      ${!won && lastBuild && lastBuild.length ? `<button class="big" id="ePlan">Rejouer avec ma disposition</button><button id="eRetry">Recommencer à zéro</button>` : !won ? `<button class="big" id="eRetry">Réessayer</button>` : ""}
       ${won ? `<button id="eRetry">Rejouer</button>` : ""}${!won && mode === "normal" && (META.data().loss[idx] || 0) >= 2 ? `<button id="eRelax">Réessayer en mode détendu (insectes −20 % de vie, 2 étoiles max)</button>` : ""}<button id="eMap">Carte</button></div>`);
     if ($("eRelax")) $("eRelax").onclick = () => { UI.closeModal(); start(idx, { ...startOpts, relaxed: true }); };
     if (won) setTimeout(() => { for (let k = 1; k <= stars; k++) setTimeout(() => SND.play("star"), k * 350); }, 50);
     if ($("eAd")) $("eAd").onclick = () => { UI.fakeAd(() => { META.data().gal += r.gal; META.save(); UI.toast(`+${r.gal} galets en plus !`); $("eAd").remove(); UI.refreshTop(); }); };
     if ($("eEndless")) $("eEndless").onclick = () => { UI.closeModal(); ENG.startEndless(S); paused = false; banner("Mode sans fin ! Tiens le plus longtemps possible", ""); updateHud(true); };
-    $("eRetry").onclick = () => { UI.closeModal(); start(idx, startOpts); };
+    $("eRetry").onclick = () => { UI.closeModal(); start(idx, { ...startOpts, plan: null }); };
+    if ($("ePlan")) $("ePlan").onclick = () => { UI.closeModal(); start(idx, { ...startOpts, plan: lastBuild }); };
+    if ($("eNext")) $("eNext").onclick = () => { UI.closeModal(); start(idx + 1, mode === "hard" ? { hard: true } : {}); };
     $("eMap").onclick = () => { UI.closeModal(); quit(); UI.show("map"); };
     UI.refreshTop();
   }
+  let crapoSrc = null; const crapoImg = () => crapoSrc || (crapoSrc = RND.portraitIcon("crapo", 120));
   /* les 3 grenouilles qui ont fait le plus de dégâts */
   function recap(){ const top = S.frogs.filter(f => f.dmg > 0).sort((a, b) => b.dmg - a.dmg).slice(0, 3); if (!top.length) return "";
     return `<p class="sub" style="margin-bottom:0">Tes meilleures grenouilles</p><div class="recap">${top.map((f, k) => `<div class="${k ? "" : "mvp"}"><img src="${frogImg(f, 92)}" alt=""><b>${k ? "" : "★ "}${f.hero ? heroName() : f.path && f.tier ? formName(f.t, f.path) : FROGS[f.t].n}</b>${fmt(f.dmg)} dégâts<br>${fmt(f.kills)} mangés</div>`).join("")}</div>`; }
@@ -320,8 +353,12 @@ const GAME = (() => {
       case "tongue": fx.push({ k: "tongue", f: ev.f, x: ev.x, y: ev.y, t: 0, d: ev.big ? .25 : .14, big: ev.big }); SND.play(ev.big ? "gulp" : "tongue"); break;
       case "kill": { const n = META.data().set.lite ? (ev.boss ? 8 : 0) : ev.boss ? 24 : 5; for (let i = 0; i < n; i++) fx.push({ k: "part", star: 1, x: ev.x, y: ev.y, vx: (Math.random() - .5) * (ev.boss ? 6 : 3), vy: (Math.random() - .9) * (ev.boss ? 6 : 3), t: 0, d: ev.boss ? 1.2 : .55, col: ev.boss ? "#FFD84D" : ["#9EE6FF", "#FFE14D", "#FFFFFF"][i % 3], r: Math.random() * 6 });
         if (ev.boss){ slow = 1.6; flash = .5; shake = .4; SND.play("bossdown"); setTimeout(() => banner(`${BUGS[ev.t].n} est vaincu !`, ""), 300); }
+        else if (ev.mini){ slow = Math.max(slow, .55); shake = Math.max(shake, .2); flash = Math.max(flash, .18); vib(25); }
+        if (!META.data().set.lite && fx.filter(f => f.k === "dewfly").length < 12) fx.push({ k: "dewfly", x: ev.x, y: ev.y, t: 0, d: .55 + Math.random() * .15, w: (Math.random() - .5) * 2 });
+        if (ev.by && !ev.by.hero){ const b = ev.by; b._cmb = time - (b._ct || -9) < 1.6 ? (b._cmb || 1) + 1 : 1; b._ct = time;
+          if (b._cmb >= 3) fx.push({ k: "txt", x: b.x, y: b.y - .55, s: `Miam ×${b._cmb} !`, t: 0, d: .9, col: b._cmb >= 6 ? "#FF8A3D" : "#FFE14D", big: b._cmb >= 6 ? 1 : 0 }); }
         if (fx.filter(f => f.k === "txt").length < 14) fx.push({ k: "txt", x: ev.x, y: ev.y - .3, s: "+" + ev.g, t: 0, d: .8, col: "#BFF3FF" }); SND.play("kill"); break; }
-      case "leak": nestFlash = .5; shake = .25; vib(40); SND.play("leak"); fx.push({ k: "txt", x: S.nest.x, y: S.nest.y - .6, s: "−" + ev.n + " têtard" + (ev.n > 1 ? "s" : ""), t: 0, d: 1.2, col: "#FF8A8A", big: 1 }); break;
+      case "leak": leakBy[ev.t] = (leakBy[ev.t] || 0) + ev.n; nestFlash = .5; shake = .25; vib(40); SND.play("leak"); fx.push({ k: "txt", x: S.nest.x, y: S.nest.y - .6, s: "−" + ev.n + " têtard" + (ev.n > 1 ? "s" : ""), t: 0, d: 1.2, col: "#FF8A8A", big: 1 }); break;
       case "clear": fx.push({ k: "txt", x: 4, y: 5.5, s: `Vague ${ev.n} terminée · +${ev.g}`, t: 0, d: 1.6, col: "#FFFFFF", big: 1 }); SND.play("coin"); break;
       case "early": UI.toast(`Vague lancée en avance : +${ev.n} rosée`); break;
       case "slam": { const fm = formOf(ev.f); fx.push({ k: "ring", x: ev.x, y: ev.y, r: ev.r, t: 0, d: .35, col: "#E8C38A" });
@@ -373,6 +410,7 @@ const GAME = (() => {
     if (S && mode === "sandbox"){ S.dew = 999999; S.tad = S.maxTad; }
     if (!blocked && S){ acc += dt * speed * tscale; let n = 0; while (acc >= 1 / 60 && n < 10){ ENG.step(S, 1 / 60); acc -= 1 / 60; n++; } if (n >= 10) acc = 0;
       for (const ev of S.ev) handle(ev); S.ev.length = 0; if (tutStep >= 0) tutTick();
+      if (META.data().set.autoWave && tutStep < 0 && mode !== "sandbox" && S.wave > 0 && ENG.canLaunch(S) && !S.bugs.length){ autoT += dt * speed; if (autoT > 1.5){ autoT = 0; $("bLaunch").onclick(); } } else autoT = 0;
       META.data().stats.playTime += dt; }
     if (S) SND.setBoss(S.bugs.some(e => e.B.boss));
     draw(blocked ? 0 : dt * speed * tscale); updateHud();
@@ -403,6 +441,10 @@ const GAME = (() => {
       if (spitter(sel)){ const sp = ENG.spotOf(S, sel, st); if (sp){ const col = sel.t === "dendrobate" ? "88,209,106" : "158,240,255"; c.fillStyle = `rgba(${col},.3)`; c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = 3; c.setLineDash([6, 5]);
         c.beginPath(); c.arc(px(sp.x), py(sp.y), (st.splash || .5) * cs, 0, 7); c.fill(); c.stroke(); c.setLineDash([]); c.beginPath(); c.moveTo(px(sel.x), py(sel.y)); c.lineTo(px(sp.x), py(sp.y)); c.globalAlpha = .5; c.stroke(); c.globalAlpha = 1; } }
       if (st.leap){ c.setLineDash([6, 6]); rangeCircle(px(sel.x), py(sel.y), st.leap * cs, false, "rgba(232,195,138,.9)"); c.setLineDash([]); if (sel.leap){ c.strokeStyle = "#E8C38A"; c.lineWidth = 3; c.beginPath(); c.arc(px(sel.leap[0]), py(sel.leap[1]), 1.35 * cs, 0, 7); c.stroke(); } } }
+    // disposition de la partie précédente : grenouilles transparentes à reposer
+    if (plan.length){ for (const g of plan){ if (!ENG.canPlace(S, g.x, g.y)) continue; const ok = S.dew >= ENG.costOf(S, g.t);
+      c.globalAlpha = ok ? .5 + .12 * Math.sin(time * 4) : .28; RND.frog(c, g.t, px(g.x), py(g.y), cs * .85, { ...META.look(g.t) }); c.globalAlpha = 1;
+      c.font = `700 ${cs * .22}px Fredoka, sans-serif`; c.textAlign = "center"; c.lineWidth = 3; c.strokeStyle = "rgba(43,33,64,.85)"; c.fillStyle = ok ? "#BFF3FF" : "#FFB3B3"; const lb = "💧" + ENG.costOf(S, g.t); c.strokeText(lb, px(g.x), py(g.y) + cs * .48); c.fillText(lb, px(g.x), py(g.y) + cs * .48); } }
     // grenouilles
     const frogs = S.frogs.slice().sort((a, b) => a.y - b.y);
     const synOf = (x, y, ign) => S.frogs.filter(o => o !== ign && Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) === 1);
@@ -457,6 +499,10 @@ const GAME = (() => {
       else if (e.k === "crapo"){ const tx = px(e.x), ty = py(e.y), bx = R.W / 2, by = R.H + cs, kk = 1 - Math.abs(k * 2 - 1);
         c.strokeStyle = "#FF6F95"; c.lineWidth = cs * .45; c.lineCap = "round"; c.beginPath(); c.moveTo(bx, by); c.quadraticCurveTo(bx + (tx - bx) * .3, ty + (by - ty) * .4, bx + (tx - bx) * kk, by + (ty - by) * kk); c.stroke();
         RND.circ(c, bx + (tx - bx) * kk, by + (ty - by) * kk, cs * .32, "#FF8FB0"); if (k > .4){ c.globalAlpha = 1 - k; c.strokeStyle = "#FF6F95"; c.lineWidth = 5; c.beginPath(); c.arc(tx, ty, e.r * cs * (.5 + k * .6), 0, 7); c.stroke(); c.globalAlpha = 1; } }
+      else if (e.k === "dewfly"){ const r = cv.getBoundingClientRect(), hd = $("hDew").getBoundingClientRect(), tx = hd.left + hd.width * .3 - r.left - sx, ty = hd.top + hd.height / 2 - r.top - sy;
+        const x0 = px(e.x), y0 = py(e.y), ek = k * k, x = x0 + (tx - x0) * ek + Math.sin(k * Math.PI) * e.w * cs, y = y0 + (ty - y0) * ek - Math.sin(k * Math.PI) * cs * .8;
+        c.globalAlpha = .95; c.fillStyle = "#6FD3FF"; c.strokeStyle = "#2B6F9E"; c.lineWidth = 1.5; const s = cs * .11; c.beginPath(); c.moveTo(x, y - s * 1.5); c.quadraticCurveTo(x + s, y, x, y + s * .8); c.quadraticCurveTo(x - s, y, x, y - s * 1.5); c.fill(); c.stroke(); c.globalAlpha = 1;
+        if (e.t + (dt || 0) >= e.d){ const el = $("hDew"); el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); } }
       else if (e.k === "heronhit"){ c.globalAlpha = 1 - k; c.fillStyle = "#FFFFFF"; c.fillRect(R.ox, py(e.y) - cs * .45, cs * 9, cs * .9); c.globalAlpha = 1; }
       else if (e.k === "txt"){ c.globalAlpha = 1 - k * k; c.fillStyle = e.col; c.font = `700 ${e.big ? cs * .4 : cs * .3}px Fredoka, sans-serif`; c.textAlign = "center"; c.strokeStyle = "rgba(43,33,64,.8)"; c.lineWidth = 3; const yy = py(e.y) - k * cs * .6; c.strokeText(e.s, px(e.x), yy); c.fillText(e.s, px(e.x), yy); c.globalAlpha = 1; }
       else if (e.k === "ring"){ c.globalAlpha = 1 - k; c.strokeStyle = e.col; c.lineWidth = 4; c.beginPath(); c.arc(px(e.x), py(e.y), Math.max(1, e.r * cs * (.4 + k * .6)), 0, 7); c.stroke(); c.globalAlpha = 1; }

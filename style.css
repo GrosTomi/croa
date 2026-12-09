@@ -340,3 +340,9 @@ header.top { position: relative; background: linear-gradient(#6CC4B0, var(--pond
 
 [data-unl].hl { animation: unlGlow 1.3s ease-in-out 2; }
 @keyframes unlGlow { 0%,100% { box-shadow: 0 4px 0 rgba(43,33,64,.18); } 50% { box-shadow: 0 0 0 5px #FFD84D, 0 4px 0 rgba(43,33,64,.18); } }
+
+.advice { display: flex; gap: 10px; align-items: flex-start; text-align: left; background: #F2FBEA; border: 2px solid #9ED68A; border-radius: 16px; padding: 10px 12px; margin: 10px 0 4px; }
+.advice img { width: 52px; height: 52px; border-radius: 50%; background: #DDF3D0; flex: none; }
+.advice b { color: #4E8F3A; font-size: 14px; } .advice p { margin: 3px 0 0; font-size: 14px; line-height: 1.35; }
+#hDew.bump { animation: dewbump .25s ease-out; }
+@keyframes dewbump { 40% { transform: scale(1.12); } }

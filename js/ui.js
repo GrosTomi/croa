@@ -388,6 +388,20 @@ const UI = (() => {
     document.querySelectorAll("[data-av]").forEach(b => b.onclick = () => { D.profile.av = b.dataset.av; META.save(); renderProfile(); });
     document.querySelectorAll("[data-out]").forEach(b => b.onclick = () => { const o = LEO_OUTFITS.find(x => x.id === b.dataset.out); if (!META.outfitOk(o)){ toast(`🔒 ${o.d}`); return; } D.outfit = o.id; META.save(); SND.play("click"); renderProfile(); });
   }
+  /* ---------- code de sauvegarde ---------- */
+  async function saveCodeModal(){
+    const code = await META.exportCode();
+    modal(`<h2>Code de sauvegarde</h2><p class="sub">Ta partie tient dans ce code. Garde-le (dans tes notes, par message…) pour la récupérer sur un autre téléphone ou après avoir effacé le navigateur.</p>
+      <textarea class="savecode" id="scOut" readonly>${code}</textarea><div class="col"><button class="big" id="scCopy">Copier le code</button></div>
+      <h3 style="margin-top:16px">Charger une partie</h3><textarea class="savecode" id="scIn" placeholder="Colle ici un code qui commence par CROA"></textarea>
+      <div class="col"><button id="scLoad">Charger ce code</button><button id="scClose">Fermer</button></div>`);
+    $("scOut").onclick = e => e.target.select();
+    $("scCopy").onclick = async () => { try{ await navigator.clipboard.writeText(code); toast("Code copié !"); }catch(e){ $("scOut").select(); document.execCommand && document.execCommand("copy"); toast("Code sélectionné : copie-le"); } };
+    $("scClose").onclick = () => { closeModal(); };
+    $("scLoad").onclick = () => { const v = $("scIn").value.trim(); if (!v){ toast("Colle d'abord un code"); return; }
+      confirmBox("Remplacer ta partie ?", "La partie de ce téléphone sera remplacée par celle du code. Pense à copier ton code actuel avant si tu veux le garder.", "Charger la partie", async () => {
+        try{ await META.importCode(v); toast("Partie chargée !"); setTimeout(() => location.reload(), 600); }catch(e){ toast("Ce code n'a pas pu être lu : vérifie qu'il est complet"); } }); };
+  }
   /* ---------- paramètres ---------- */
   function renderSettings(){
     $("setBody").innerHTML = `<div class="opts col">
@@ -399,7 +413,7 @@ const UI = (() => {
       <label class="tg sel"><span>Langue</span><select id="sLang"><option value="fr">Français</option><option value="en" disabled>English (bientôt)</option><option value="es" disabled>Español (bientôt)</option></select></label></div>
       <h3>Revoir</h3><div class="col"><button id="sHelp">Comment jouer</button><button id="sIntro">Revoir le prologue</button><button id="sTut">Rejouer le tutoriel au niveau 1</button><button id="sStory">Revoir les dialogues de l'histoire</button></div>
       ${DEV_TOOLS ? `<h3>Outils de test</h3><div class="col"><button id="dvSand">🧪 Bac à sable (rosée illimitée)</button><button id="dvLevels">Débloquer tous les niveaux et mondes</button><button id="dvFrogs">Débloquer toutes les grenouilles et améliorations</button><button id="dvGal">+1 000 galets</button><button id="dvStars">3 étoiles partout (points de talent)</button><button id="dvEvent">${D.devEvent ? "✓ " : ""}Nuit des lucioles disponible même en semaine</button></div>` : ""}
-      <h3>Partie</h3><div class="col"><button class="danger" id="sReset">Recommencer la partie à zéro</button></div><p class="note">Croâ Défense · version web de test</p>`;
+      <h3>Partie</h3><div class="col"><button id="sCode">📋 Code de sauvegarde (changer de téléphone)</button><button class="danger" id="sReset">Recommencer la partie à zéro</button></div><p class="note">Croâ Défense · version web de test</p>`;
     $("sAuto").onchange = e => { D.set.autoWave = e.target.checked; META.save(); };
     $("sSnd").onchange = e => { D.set.sound = e.target.checked; SND.set("sound", D.set.sound); META.save(); };
     $("sMus").onchange = e => { D.set.music = e.target.checked; SND.set("music", D.set.music); META.save(); };
@@ -417,6 +431,7 @@ const UI = (() => {
       $("dvStars").onclick = () => { for (let i = 0; i < LEVELS.length; i++){ D.done[i] = 1; D.stars[i] = 3; } META.save(); toast(`3 étoiles partout : ${META.talentPoints()} points de talent`); };
       $("dvEvent").onclick = () => { D.devEvent = !D.devEvent; META.save(); renderSettings(); toast(D.devEvent ? "Nuit des lucioles ouverte tous les jours" : "Nuit des lucioles : week-end seulement"); };
     }
+    $("sCode").onclick = () => saveCodeModal();
     $("sReset").onclick = () => confirmBox("Tout recommencer ?", "Galets, étoiles, grenouilles et améliorations seront effacés. Impossible de revenir en arrière.", "Tout effacer", () => { META.reset(); location.reload(); });
   }
 

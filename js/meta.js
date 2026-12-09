@@ -13,6 +13,17 @@ const META = (() => {
   function save(){ if (!saving) return; try{ localStorage.setItem(SAVE_KEY, JSON.stringify(D)); }catch(e){} }
   function reset(){ saving = false; try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
   const data = () => D;
+  // code de sauvegarde : la partie compressée, à copier sur un autre téléphone
+  const b64u = bytes => { let s = ""; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+  const unb64u = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), ch => ch.charCodeAt(0)); };
+  const pipe = async (bytes, Stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new Stream("deflate-raw"))).arrayBuffer());
+  async function exportCode(){ save(); const raw = new TextEncoder().encode(JSON.stringify(D));
+    if (typeof CompressionStream !== "undefined"){ try{ return "CROA1-" + b64u(await pipe(raw, CompressionStream)); }catch(e){} } return "CROA0-" + b64u(raw); }
+  async function importCode(code){
+    const m = String(code).replace(/\s+/g, "").match(/^CROA([01])-([A-Za-z0-9_-]+)$/); if (!m) throw new Error("format");
+    let bytes = unb64u(m[2]); if (m[1] === "1") bytes = await pipe(bytes, DecompressionStream);
+    const s = JSON.parse(new TextDecoder().decode(bytes)); if (!s || s.v !== 1 || typeof s.gal !== "number" || !s.frogs) throw new Error("contenu");
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s)); saving = false; return s; }
 
   /* ---- progression ---- */
   const levelOpen = i => i === 0 || !!D.done[i - 1];
@@ -164,6 +175,6 @@ const META = (() => {
   // héros à partir du niveau 2, pouvoirs à partir du niveau 3
   const engineOpts = (i = 99) => ({ bonus: { ...D.bonus }, unlocked: (t, step) => upOwned(t, step), tal: { ...D.tal }, hero: i >= 1, powers: i >= 2, modes: D.modes });
 
-  return { load, save, reset, data, levelOpen, worldOpen, totalStars, owned, upOwned, buyFrog, upCost, upPrereq, buyUp, buyBonus, buyHat, buySkin, equip, look,
+  return { load, save, reset, data, exportCode, importCode, levelOpen, worldOpen, totalStars, owned, upOwned, buyFrog, upCost, upPrereq, buyUp, buyBonus, buyHat, buySkin, equip, look,
     finishLevel, challengeText, seasonInfo, eventInfo, modeFinish, checkSeason, outfitOk, talentPoints, talentSpent, buyTalent, resetTalents, heatOf, chalOpts, finishChal, addAlbum, chestState, claimChest, dailyInfo, dailyLevel, dailyFinish, periodList, claimPeriod, achList, claimAch, pendingRewards, engineOpts, addStats };
 })();

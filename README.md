@@ -50,4 +50,5 @@ Les achats (packs de galets, vitesse ×3) et les pubs sont des boutons de test :
 - `js/engine.js` : le moteur du jeu (sans dessin)
 - `js/render.js` : tous les dessins ; `js/game.js` : l'écran de niveau ; `js/ui.js` : les menus
 - `js/meta.js` : sauvegarde, galets, défis, album, coffre, niveau du jour ; `js/lb.js` : classement en ligne ; `js/story.js` : l'histoire ; `js/audio.js` : sons et musique
+- `sw.js` : le jeu fonctionne sans connexion une fois ouvert (changer `VERSION` à chaque mise à jour)
 - `sim/` : outils d'équilibrage (Node.js) : `node sim/bot.js` fait jouer un bot sur tous les niveaux, `RAW=1 node sim/calib.js` recalcule la difficulté

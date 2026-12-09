@@ -109,5 +109,9 @@
 <script src="js/lb.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
+<script>
+  // jeu installé sur l'écran d'accueil : jouable sans connexion (seulement sur le vrai site, pas dans un aperçu)
+  if ("serviceWorker" in navigator && window.top === window && (/github\.io$/.test(location.hostname) || location.hostname === "localhost")) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
 </body>
 </html>

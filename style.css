@@ -346,3 +346,4 @@ header.top { position: relative; background: linear-gradient(#6CC4B0, var(--pond
 .advice b { color: #4E8F3A; font-size: 14px; } .advice p { margin: 3px 0 0; font-size: 14px; line-height: 1.35; }
 #hDew.bump { animation: dewbump .25s ease-out; }
 @keyframes dewbump { 40% { transform: scale(1.12); } }
+.savecode { width: 100%; min-height: 84px; border-radius: 14px; border: 2px solid #D6D0E6; padding: 10px; font: 12px/1.35 ui-monospace, monospace; color: var(--ink); background: #FBFAFF; word-break: break-all; resize: none; margin: 6px 0 8px; box-sizing: border-box; }

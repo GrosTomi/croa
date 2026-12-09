@@ -52,7 +52,7 @@ const GAME = (() => {
     idx = i; startOpts = opts; adDew = !!opts.adDew; daily = opts.daily || null; chal = opts.chal || null; mode = opts.sandbox ? "sandbox" : daily ? (daily.kind || "daily") : chal ? "chal" : opts.hard ? "hard" : opts.relaxed ? "relaxed" : "normal";
     if (daily){ const dl = META.dailyLevel(daily); LV = dl.L; S = ENG.create(LV, dl.opts); }
     else if (mode === "sandbox"){ LV = { ...LEVELS[i], waves: 9999, ch: null }; S = ENG.create(LV, { ...META.engineOpts(i), hero: true, powers: true, unlocked: () => true, tad: 99 }); S.dew = 999999; }
-    else { LV = LEVELS[i]; S = ENG.create(LV, { ...META.engineOpts(i), ...(chal ? META.chalOpts(chal) : {}), hard: mode === "hard", ...(mode === "relaxed" ? { hpMul: .8, relaxed: true } : {}) }); }
+    else { LV = LEVELS[i]; S = ENG.create(LV, { ...META.engineOpts(i), ...(chal ? META.chalOpts(chal) : {}), hard: mode === "hard", ...(mode === "relaxed" ? { hpMul: .6, relaxed: true } : {}) }); }
     powPick = heroPick = false; hideUndo(); setHand(null); Z = { k: 1, x: 0, y: 0 };
     savedAt = -1; if (!opts.resume) clearResume();
     if (adDew) S.dew += 100; leakBy = {}; autoT = 0; plan = (opts.plan || []).map(p => ({ ...p })); tutStep = -1; tutCell = null; slow = 0; flash = 0; pvWave = -1;
@@ -65,7 +65,7 @@ const GAME = (() => {
       if (S.heroOn && !D.story.hero_intro){ D.story.hero_intro = 1; META.save(); UI.say(STORY.hero_intro, () => { setHand("hero"); intros(); }); return; }
       if (S.powOn && !D.story.pow_intro){ D.story.pow_intro = 1; META.save(); UI.say(STORY.pow_intro, () => { if (!handMode) setHand("powers"); }); return; } };
     const afterStory = () => { if ((mode === "normal" || mode === "relaxed") && i === 0 && !D.tut) tutorial(0);
-      if (mode === "hard") banner("Mode difficile : insectes +60 % de vie", "boss"); if (daily) banner(daily.kind ? daily.rule.n : `Niveau du jour · ${daily.rule.n}`, ""); if (mode === "relaxed") banner("Mode détendu : insectes −20 % de vie, 2 étoiles au plus", "");
+      if (mode === "hard") banner("Mode difficile : insectes +60 % de vie", "boss"); if (daily) banner(daily.kind ? daily.rule.n : `Niveau du jour · ${daily.rule.n}`, ""); if (mode === "relaxed") banner("Mode détendu : insectes −40 % de vie, 2 étoiles au plus", "");
       if (chal) banner(`Défi du marais · ${META.heatOf(chal)} 🔥`, "boss"); if (plan.length) banner("Touche une grenouille transparente pour la reposer", "");
       if (mode === "sandbox"){ banner("Bac à sable : rosée illimitée, tout est débloqué", ""); return; } intros(); };
     if (opts.resume){ applyResume(opts.resume); intros(); return; }
@@ -346,7 +346,7 @@ const GAME = (() => {
       ${r.gal ? `<button class="ad" id="eAd">▶ Regarder une pub (test) : galets ×2</button>` : ""}
       <div class="col">${nextOk ? `<button class="big" id="eNext">Niveau suivant ›</button>` : ""}${won && !chal ? `<button${nextOk ? "" : ` class="big"`} id="eEndless">Continuer en mode sans fin</button>` : ""}
       ${!won && lastBuild && lastBuild.length ? `<button class="big" id="ePlan">Rejouer avec ma disposition</button><button id="eRetry">Recommencer à zéro</button>` : !won ? `<button class="big" id="eRetry">Réessayer</button>` : ""}
-      ${won ? `<button id="eRetry">Rejouer</button>` : ""}${!won && mode === "normal" && (META.data().loss[idx] || 0) >= 2 ? `<button id="eRelax">Réessayer en mode détendu (insectes −20 % de vie, 2 étoiles max)</button>` : ""}<button id="eMap">Carte</button></div>`);
+      ${won ? `<button id="eRetry">Rejouer</button>` : ""}${!won && mode === "normal" && (META.data().loss[idx] || 0) >= 2 ? `<button id="eRelax">Réessayer en mode détendu (insectes −40 % de vie, 2 étoiles max)</button>` : ""}<button id="eMap">Carte</button></div>`);
     if ($("eRelax")) $("eRelax").onclick = () => { UI.closeModal(); start(idx, { ...startOpts, relaxed: true }); };
     if (won) setTimeout(() => { for (let k = 1; k <= stars; k++) setTimeout(() => SND.play("star"), k * 350); }, 50);
     if ($("eAd")) $("eAd").onclick = () => { UI.fakeAd(() => { META.data().gal += r.gal; META.save(); UI.toast(`+${r.gal} galets en plus !`); $("eAd").remove(); UI.refreshTop(); }); };

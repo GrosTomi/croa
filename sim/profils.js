@@ -6,7 +6,7 @@ let seed = 1; const rnd = () => { seed = (seed * 16807) % 2147483647; return see
 const out = {};
 for (const i of only){ const runs = [];
   for (let k = 0; k < 3; k++){ seed = 1000 + i * 31 + k * 7919; let tries = 0, res = null, relaxed = false, time = 0;
-    while (tries < 4){ tries++; relaxed = tries > 2; const r = play(LEVELS[i], relaxed ? .8 : 1, false, prof, rnd); time += r.t; if (r.state === "won"){ res = r; break; } res = r; }
+    while (tries < 4){ tries++; relaxed = tries > 2; const r = play(LEVELS[i], relaxed ? .6 : 1, false, prof, rnd); time += r.t; if (r.state === "won"){ res = r; break; } res = r; }
     runs.push({ won: res.state === "won", tries, relaxed: relaxed && res.state === "won", stars: res.state === "won" ? (relaxed ? Math.min(2, res.stars) : res.stars) : 0, wave: res.wave, of: LEVELS[i].waves, t: res.t, total: time, tad: res.tad, max: res.max }); }
   out[i] = runs; }
 console.log(JSON.stringify(out));

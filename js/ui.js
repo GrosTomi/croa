@@ -141,7 +141,7 @@ const UI = (() => {
     lvlAd = false; if (!D.done[i]) lvlHard = false; const canRelax = (D.loss[i] || 0) >= 2; if (!canRelax) lvlRelax = false; if (lvlHard) lvlRelax = false;
     modal(`<div class="lch"><small>${WORLDS[L.w].n} · niveau ${L.k + 1}${L.boss ? " · chef" : ""}</small><h2>${L.n}</h2><div class="stars sm">${[1, 2, 3].map(k => `<span class="st${k <= s ? " on" : ""}">★</span>`).join("")}</div></div>
       <p class="sub">${L.d}</p>
-      ${canRelax ? `<div class="diff"><button id="dR" class="relax${lvlRelax ? " on" : ""}">😌 Mode détendu : insectes −20 % de vie, 2 étoiles max</button></div>` : ""}
+      ${canRelax ? `<div class="diff"><button id="dR" class="relax${lvlRelax ? " on" : ""}">😌 Mode détendu : insectes −40 % de vie, 2 étoiles max</button></div>` : ""}
       <div class="diff"><button id="dN" class="${lvlHard || lvlRelax ? "" : "on"}">Normal</button><button id="dH" class="hard${lvlHard ? " on" : ""}${D.done[i] ? "" : " off"}">Difficile${D.hardDone[i] ? " 👑" : ""}</button><button id="dC" class="chal${D.done[i] ? "" : " off"}">Défi 🔥${D.heat[i] ? " " + D.heat[i] : ""}</button></div>
       <div class="info"><span>${L.waves} vagues</span>${D.best[i] ? `<span>Record sans fin : vague ${D.best[i]}</span>` : ""}${lvlHard ? `<span>Insectes +60 % de vie</span>` : ""}</div>
       <div class="bugs">${types.map(t => `<div class="bg${BUGS[t].boss ? " boss" : BUGS[t].mini ? " mini" : ""}" title="${BUGS[t].n}"><img src="${RND.bugIcon(t, 72)}" alt=""><small>${BUGS[t].n}</small></div>`).join("")}</div>

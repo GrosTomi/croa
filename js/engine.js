@@ -33,9 +33,9 @@ const ENG = (() => {
     const groups = n < 3 ? 1 : n < 10 ? 2 : 3; let t = 0;
     for (let g = 0; g < groups; g++){
       const tp = pick(), B = BUGS[tp], c = Math.max(2, Math.round(count / groups * (B.hp > 45 ? .55 : B.sp > 1.3 ? 1.1 : 1)));
-      const iv = (B.sp > 1.3 ? .5 : B.hp > 45 ? 1.25 : .7) / Math.sqrt(L.dens);
+      const iv = (B.sp > 1.3 ? .38 : B.hp > 45 ? .95 : .53) / Math.sqrt(L.dens);   // insectes plus rapprochés : vagues plus courtes
       for (let i = 0; i < c; i++){ out.push({ at: t, t: tp, p: L.split ? Math.floor(rnd() * np) : (g + n) % np }); t += iv; }
-      t += 1.6;
+      t += 1.2;
     }
     const mid = t * .55;
     if (Math.floor(n / every) > Math.floor(prevV / every) && !final){ const mi = L.minis[(Math.floor(n / every) - 1) % L.minis.length]; out.push({ at: mid, t: mi, p: n % np });

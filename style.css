@@ -49,7 +49,9 @@ header.top .pill { color: var(--ink); }
 .homebtns .play { font-size: 28px; padding: 16px; animation: bob 2.2s ease-in-out infinite; }
 .row3 { display: flex; gap: 10px; } .row3 button { flex: 1; }
 .hgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.hgrid button.locked { display: none; }
+.homebtns [data-unl].locked, .mapnav [data-unl].locked { background: #DCD8E6 !important; color: #8C84A8 !important; box-shadow: 0 4px 0 #BDB6CF !important; opacity: 1 !important; }
+[data-unl].locked .badge { display: none !important; }
+[data-unl] .lk { display: block; font-size: 12px; font-weight: 600; color: #6B6385; margin-top: 2px; }
 .hgrid button.solo { grid-column: 1 / -1; }
 .hgrid .nw { position: absolute; top: -9px; left: -6px; background: #FF8A3D; color: #fff; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; box-shadow: 0 2px 0 #D0601A; animation: bob 1.6s ease-in-out infinite; pointer-events: none; }
 @keyframes bob { 50% { transform: translateY(-4px); } }
@@ -335,3 +337,6 @@ header.top { position: relative; background: linear-gradient(#6CC4B0, var(--pond
 .up .fprev { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); width: 56px; height: 56px; }
 .up .becomes { display: block; font-weight: 700; color: var(--ink); }
 .tree .pa .fpi { width: 44px; height: 44px; vertical-align: middle; }
+
+[data-unl].hl { animation: unlGlow 1.3s ease-in-out 2; }
+@keyframes unlGlow { 0%,100% { box-shadow: 0 4px 0 rgba(43,33,64,.18); } 50% { box-shadow: 0 0 0 5px #FFD84D, 0 4px 0 rgba(43,33,64,.18); } }

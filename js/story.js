@@ -15,6 +15,23 @@ const STORY = {
     ["crapo", "Tu as des pattes depuis cinq minutes, petit."],
     ["leo", "Ça me laisse toute la journée pour apprendre."]
   ],
+  /* ---- déblocages de l'accueil ---- */
+  unl_shop: [["bulle", "Tu as gagné tes premiers galets brillants ! La Boutique vient d'ouvrir."],
+    ["crapo", "On y trouve de nouvelles grenouilles, des améliorations et quelques chapeaux. Dépense bien tes galets, petit."]],
+  unl_chest: [["crapo", "Tiens, un coffre est apparu au bord du marais !"],
+    ["bulle", "Tu peux l'ouvrir une fois par jour. Et plus tu reviens de jours d'affilée, plus il est généreux !"]],
+  unl_quests: [["bulle", "Les Défis sont ouverts ! Chaque jour et chaque semaine, de petites missions rapportent des galets."],
+    ["bulle", "Le chiffre rose sur le bouton dit combien de récompenses t'attendent."]],
+  unl_album: [["bulle", "J'ai commencé un Album des insectes ! Chaque nouvelle bestiole que tu manges y est notée."],
+    ["crapo", "Connais ton ennemi, {nom}. L'Album dit ce que chaque insecte sait faire… et comment le battre."]],
+  unl_profile: [["crapo", "Ton Profil est prêt. Choisis ton nom pour le classement et regarde tes exploits."],
+    ["bulle", "Il y a aussi des tenues pour toi à gagner ! Un foulard, une cape… je veux te voir avec la couronne de nénuphar !"]],
+  unl_daily: [["bulle", "Nouveau : le Niveau du jour ! Chaque jour, un terrain et une règle spéciale différents."],
+    ["crapo", "Tout le monde joue le même niveau. Fais le meilleur score pour grimper au classement du jour."]],
+  unl_season: [["crapo", "Tu as libéré le marais, {nom}. Je suis fier de toi."],
+    ["crapo", "Chaque semaine commence une Saison : un niveau en mode sans fin, le même pour tous. Finis dans les 10 premiers pour gagner les Lauriers."]],
+  unl_event: [["bulle", "Et le week-end, c'est la Nuit des lucioles ! Du vendredi au dimanche, un niveau de nuit tout illuminé."],
+    ["bulle", "Tiens jusqu'à la vague 20 et tu gagneras une lanterne pour ta tenue !"]],
   w0_intro: [
     ["crapo", "Bon. Première leçon : on ne protège pas un marais tout seul."],
     ["crapo", "Les grenouilles du village vont t'aider. Place-les le long du ruisseau, elles mangeront les insectes au passage."]

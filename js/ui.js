@@ -39,6 +39,7 @@ const UI = (() => {
     document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
     if (id === "home") renderHome(); if (id === "map") renderMap(); if (id === "shop") renderShop(); if (id === "quests") renderQuests(); if (id === "profile") renderProfile(); if (id === "album") renderAlbum(); if (id === "settings") renderSettings();
     refreshTop(); SND.music(id === "map" ? mapWorld : 0);
+    if (id === "home" || id === "map") setTimeout(unlockTalks, 400);
   }
   document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b){ SND.play("click"); show(b.dataset.go); } });
 
@@ -60,22 +61,30 @@ const UI = (() => {
     for (let i = 0; i < 6; i++) RND.lotusPad(c, RND.hash(i, 11) * W, hz + 20 + RND.hash(i, 12) * (H - hz) * .25, W * (.04 + RND.hash(i, 13) * .04), RND.hash(i, 14) * 6, "#4FA85A", i % 3 === 0);
     return cv;
   }
-  // boutons de l'accueil : ils apparaissent au fil de la progression (nombre de niveaux gagnés)
+  // fonctionnalités débloquées au fil de la progression (nombre de niveaux gagnés) : grisées avant, bulle d'explication au déblocage
   const HOME_UNL = { shop: 1, chest: 2, quests: 3, album: 4, profile: 5, daily: 6, season: 10, event: 10 };
+  const UNL_ORDER = ["shop", "chest", "quests", "album", "profile", "daily", "season", "event"];
   function homeButtons(){
-    const n = Object.keys(D.done).length; D.homeSeen = D.homeSeen || {};
-    const first = !D.homeInit; D.homeInit = 1;   // première fois : sur une ancienne partie, pas de « Nouveau » partout
-    const btns = [...document.querySelectorAll(".hgrid [data-unl]")];
-    btns.forEach(b => { const k = b.dataset.unl, ok = n >= HOME_UNL[k]; b.classList.toggle("locked", !ok);
-      if (ok && first) D.homeSeen[k] = 1;
-      let nw = b.querySelector(".nw"); if (ok && !D.homeSeen[k]){ if (!nw){ nw = document.createElement("span"); nw.className = "nw"; nw.textContent = "Nouveau !"; b.appendChild(nw); } } else if (nw) nw.remove();
-      if (!b.dataset.seenHook){ b.dataset.seenHook = 1; b.addEventListener("click", () => { D.homeSeen[k] = 1; META.save(); const x = b.querySelector(".nw"); if (x) x.remove(); }, true); } });
-    const vis = btns.filter(b => !b.classList.contains("locked")); btns.forEach(b => b.classList.remove("solo"));
-    if (vis.length % 2) vis[vis.length - 1].classList.add("solo");
+    const n = Object.keys(D.done).length; D.homeSeen = D.homeSeen || {}; D.unlTalk = D.unlTalk || {};
+    const first = !D.homeInit; D.homeInit = 1;   // première fois : sur une ancienne partie, rien n'est « nouveau »
+    if (first) for (const k in HOME_UNL) if (n >= HOME_UNL[k]){ D.homeSeen[k] = 1; D.unlTalk[k] = 1; }
+    document.querySelectorAll("[data-unl]").forEach(b => { const k = b.dataset.unl, need = HOME_UNL[k], ok = n >= need; b.classList.toggle("locked", !ok);
+      let lk = b.querySelector(".lk"); if (!ok){ if (!lk){ lk = document.createElement("span"); lk.className = "lk"; b.appendChild(lk); } lk.textContent = `🔒 ${need} niveau${need > 1 ? "x" : ""} gagné${need > 1 ? "s" : ""}`; } else if (lk) lk.remove();
+      let nw = b.querySelector(".nw"); if (ok && !D.homeSeen[k] && b.closest(".hgrid")){ if (!nw){ nw = document.createElement("span"); nw.className = "nw"; nw.textContent = "Nouveau !"; b.appendChild(nw); } } else if (nw) nw.remove();
+      if (!b.dataset.unlHook){ b.dataset.unlHook = 1; b.addEventListener("click", e => {
+        if (b.classList.contains("locked")){ e.stopImmediatePropagation(); e.preventDefault(); SND.play("click"); const m = HOME_UNL[k] - Object.keys(D.done).length; toast(`Encore ${m} niveau${m > 1 ? "x" : ""} à gagner pour débloquer « ${b.firstChild.textContent.trim()} »`); return; }
+        D.homeSeen[k] = 1; META.save(); document.querySelectorAll(`[data-unl="${k}"] .nw`).forEach(x => x.remove()); }, true); } });
     if (first) META.save();
+    return UNL_ORDER.filter(k => n >= HOME_UNL[k] && !D.unlTalk[k]);
+  }
+  // explique les nouveautés débloquées, une bulle après l'autre
+  function unlockTalks(){
+    const todo = homeButtons(); if (!todo.length || busy()) return;
+    const k = todo[0]; D.unlTalk[k] = 1; META.save();
+    document.querySelectorAll(`[data-unl="${k}"]`).forEach(b => { b.classList.add("hl"); setTimeout(() => b.classList.remove("hl"), 2600); });
+    say(STORY["unl_" + k], () => setTimeout(unlockTalks, 250));
   }
   function renderHome(){
-    homeButtons();
     const cv = $("homeCv"), c = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
     const PADS_H = [[.2, .55], [.7, .52], [.46, .62], [.12, .66], [.86, .63], [.36, .5], [.62, .66]];
     const frogs = [{ t: "rainette", p: 0 }, { t: "dendrobate", p: 1 }, { t: "verre", p: 2 }, { t: "tresor", p: 3 }, { t: "volante", p: 4 }].map((f, i) => ({ ...f, ph: i * 1.7, hop: -1 - i * .7, from: f.p }));

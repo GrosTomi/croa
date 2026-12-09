@@ -21,7 +21,7 @@ const GAME = (() => {
     else RND.frog(c, f.t, x, y, s, { time, ph: f.id, anim: f.anim, face: f.face, lvl: null, ...META.look(f.t) });
   }
   const isBig = t => BUGS[t].boss || BUGS[t].mini;
-  const fmt = n => Math.floor(n).toLocaleString("fr-FR");
+  const fmt = n => Math.floor(n).toLocaleString({ en: "en-GB", es: "es-ES" }[typeof LANG !== "undefined" && LANG] || "fr-FR");
 
   /* ---------- mise en page ---------- */
   // petits téléphones : bas d'écran compact pour laisser plus de place au terrain

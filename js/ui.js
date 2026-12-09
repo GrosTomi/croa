@@ -11,7 +11,7 @@ const ICON = {
 const UI = (() => {
   const $ = id => document.getElementById(id);
   let D = null, busyN = 0, mapWorld = 0, shopTab = "frogs", questTab = "daily", lvlAd = false, lvlHard = false, lvlRelax = false;
-  const fmt = n => Math.floor(n).toLocaleString("fr-FR");
+  const fmt = n => Math.floor(n).toLocaleString({ en: "en-GB", es: "es-ES" }[typeof LANG !== "undefined" && LANG] || "fr-FR");
   const nameOf = s => s.replace(/\{nom\}/g, D.profile.name || "Léo");
 
   /* ---------- outils ---------- */
@@ -145,7 +145,7 @@ const UI = (() => {
       <div class="diff"><button id="dN" class="${lvlHard || lvlRelax ? "" : "on"}">Normal</button><button id="dH" class="hard${lvlHard ? " on" : ""}${D.done[i] ? "" : " off"}">Difficile${D.hardDone[i] ? " 👑" : ""}</button><button id="dC" class="chal${D.done[i] ? "" : " off"}">Défi 🔥${D.heat[i] ? " " + D.heat[i] : ""}</button></div>
       <div class="info"><span>${L.waves} vagues</span>${D.best[i] ? `<span>Record sans fin : vague ${D.best[i]}</span>` : ""}${lvlHard ? `<span>Insectes +60 % de vie</span>` : ""}</div>
       <div class="bugs">${types.map(t => `<div class="bg${BUGS[t].boss ? " boss" : BUGS[t].mini ? " mini" : ""}" title="${BUGS[t].n}"><img src="${RND.bugIcon(t, 72)}" alt=""><small>${BUGS[t].n}</small></div>`).join("")}</div>
-      ${tags.length ? `<p class="warn">À prévoir : ${tags.join(", ")}</p>` : ""}
+      ${tags.length ? `<p class="warn">À prévoir : ${tags.map(tl).join(", ")}</p>` : ""}
       ${(L.changes || []).length ? `<p class="warn">Le terrain change : ${[...new Set(L.changes.map(c => TERRAIN[c.k].d.toLowerCase()))].join(" ; ")}</p>` : ""}
       <div class="chal${D.lch[i] ? " ok" : ""}"><b>${D.lch[i] ? "✓ Défi réussi" : "Défi du niveau · +25 " + ICON.pebble}</b><span>${META.challengeText(L.ch)}</span></div>
       <button class="lbbtn" id="lLb">🏆 Classement du mode sans fin</button>
@@ -230,7 +230,7 @@ const UI = (() => {
   function dailyCard(){
     if (!D.done[0]){ toast("Termine d'abord le premier niveau"); return; }
     const info = META.dailyInfo(), B = LEVELS[info.base];
-    modal(`<div class="lch"><small>${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</small><h2>Niveau du jour</h2></div>
+    modal(`<div class="lch"><small>${new Date().toLocaleDateString({ en: "en-GB", es: "es-ES" }[typeof LANG !== "undefined" && LANG] || "fr-FR", { weekday: "long", day: "numeric", month: "long" })}</small><h2>Niveau du jour</h2></div>
       <p class="sub">Le terrain de <b>${B.n}</b> (${WORLDS[B.w].n}), avec une règle spéciale :</p>
       <div class="chal"><b>${info.rule.n}</b><span>${info.rule.d}</span></div>
       <p class="sub">Les vagues ne s'arrêtent jamais : tiens le plus longtemps possible ! Ton score est la dernière vague tenue.</p>
@@ -412,10 +412,11 @@ const UI = (() => {
       <label class="tg"><span>Texte agrandi</span><input type="checkbox" id="sText" ${D.set.text === "big" ? "checked" : ""}><i></i></label>
       <label class="tg"><span>Mode daltonien (couleurs des barres de vie)</span><input type="checkbox" id="sCb" ${D.set.cb ? "checked" : ""}><i></i></label>
       <label class="tg"><span>Graphismes allégés (vieux téléphones)</span><input type="checkbox" id="sLite" ${D.set.lite ? "checked" : ""}><i></i></label>
-      <label class="tg sel"><span>Langue</span><select id="sLang"><option value="fr">Français</option><option value="en" disabled>English (bientôt)</option><option value="es" disabled>Español (bientôt)</option></select></label></div>
+      <label class="tg sel"><span>Langue</span><select id="sLang">${Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${(D.set.lang || "fr") === k ? " selected" : ""}>${n}</option>`).join("")}</select></label></div>
       <h3>Revoir</h3><div class="col"><button id="sHelp">Comment jouer</button><button id="sIntro">Revoir le prologue</button><button id="sTut">Rejouer le tutoriel au niveau 1</button><button id="sStory">Revoir les dialogues de l'histoire</button></div>
       ${DEV_TOOLS ? `<h3>Outils de test</h3><div class="col"><button id="dvSand">🧪 Bac à sable (rosée illimitée)</button><button id="dvLevels">Débloquer tous les niveaux et mondes</button><button id="dvFrogs">Débloquer toutes les grenouilles et améliorations</button><button id="dvGal">+1 000 galets</button><button id="dvStars">3 étoiles partout (points de talent)</button><button id="dvEvent">${D.devEvent ? "✓ " : ""}Nuit des lucioles disponible même en semaine</button></div>` : ""}
       <h3>Partie</h3><div class="col"><button id="sCode">📋 Code de sauvegarde (changer de téléphone)</button><button class="danger" id="sReset">Recommencer la partie à zéro</button></div><p class="note">Croâ Défense · version web de test</p>`;
+    $("sLang").onchange = e => { D.set.lang = e.target.value; META.save(); location.reload(); };
     $("sAuto").onchange = e => { D.set.autoWave = e.target.checked; META.save(); };
     $("sText").onchange = e => { D.set.text = e.target.checked ? "big" : "normal"; META.save(); applyAccess(); };
     $("sCb").onchange = e => { D.set.cb = e.target.checked; META.save(); applyAccess(); };

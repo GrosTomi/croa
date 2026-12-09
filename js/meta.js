@@ -5,7 +5,7 @@ const META = (() => {
   const blank = () => ({ v: 1, gal: 0, frogs: { rainette: 1, verre: 1, dendrobate: 1, volante: 1 }, ups: { "rainette.c1": 1, "rainette.c2": 1 },   // la Rainette arrive avec ses 2 améliorations classiques bonus: { tad: 0, dew: 0, speed: 0, loot: 0 },
     hats: { none: 1 }, skins: { base: 1 }, equip: {}, stars: {}, best: {}, done: {}, lch: {},
     stats: { kills: 0, flyKills: 0, armorKills: 0, bossKills: 0, wins: 0, waves: 0, endlessWaves: 0, built: 0, upgrades: 0, starsWon: 0, dewTotal: 0, perfects: 0, bestWave: 0, maxTier: 0, playTime: 0, hardWins: 0, dailyPlays: 0, bestStreak: 0, eventsSeen: 0 },
-    ach: {}, daily: null, weekly: null, profile: { name: "Léo", av: "rainette" }, set: { sound: true, music: true, vib: true, lang: "fr", speed: 1, lite: false },
+    ach: {}, daily: null, weekly: null, profile: { name: "Léo", av: "rainette" }, set: { sound: true, music: true, vib: true, lang: typeof LANG !== "undefined" ? LANG : "fr", speed: 1, lite: false },
     story: {}, tut: 0, speed3: false, introSeen: 0, album: {}, hardDone: {}, chest: { last: null, streak: 0 }, dailyBest: {}, tal: {}, heat: {}, modes: {}, loss: {}, relaxed: {}, seasonBest: {}, seasonChecked: {}, eventBest: {}, outfit: "scarf" });
   let D = blank();
   function load(){ try{ const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (s && s.v === 1){ const b = blank(); D = { ...b, ...s, stats: { ...b.stats, ...s.stats }, bonus: { ...b.bonus, ...s.bonus }, set: { ...b.set, ...s.set }, profile: { ...b.profile, ...s.profile } }; } }catch(e){} refreshPeriods(); return D; }
@@ -164,7 +164,7 @@ const META = (() => {
     if (!D.weekly || D.weekly.key !== wk) D.weekly = { key: wk, ids: pickN(WEEKLY_POOL, 3, "w" + wk).map(x => x.id), base: { ...D.stats }, got: {} };
   }
   function periodList(kind){ refreshPeriods(); const P = kind === "daily" ? D.daily : D.weekly, pool = kind === "daily" ? DAILY_POOL : WEEKLY_POOL;
-    return P.ids.map(id => { const q = pool.find(x => x.id === id); const v = Math.max(0, (D.stats[q.stat] || 0) - (P.base[q.stat] || 0)); return { ...q, text: q.d.replace("{n}", q.n.toLocaleString("fr-FR")), v: Math.min(v, q.n), done: v >= q.n, got: !!P.got[id] }; }); }
+    return P.ids.map(id => { const q = pool.find(x => x.id === id); const v = Math.max(0, (D.stats[q.stat] || 0) - (P.base[q.stat] || 0)); return { ...q, text: q.d.replace("{n}", q.n.toLocaleString({ en: "en-GB", es: "es-ES" }[typeof LANG !== "undefined" && LANG] || "fr-FR")), v: Math.min(v, q.n), done: v >= q.n, got: !!P.got[id] }; }); }
   function claimPeriod(kind, id){ const P = kind === "daily" ? D.daily : D.weekly, it = periodList(kind).find(x => x.id === id); if (!it || !it.done || it.got) return 0; P.got[id] = 1; D.gal += it.gal; save(); return it.gal; }
   function achList(){ D.stats.stars = totalStars(); D.stats.frogsOwned = FROG_ORDER.filter(owned).length; for (let w = 0; w < 4; w++) D.stats["world" + w] = D.done[w * 10 + 9] ? 1 : 0; D.stats.albumCount = Object.keys(D.album).length;
     return ACH.map(a => ({ ...a, v: Math.min(a.goal, D.stats[a.stat] || 0), done: (D.stats[a.stat] || 0) >= a.goal, got: !!D.ach[a.id] })); }
